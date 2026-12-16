@@ -6,14 +6,24 @@ namespace PetShop
 {
     internal class Program
     {
+        // ===== Сховище записів «Товар»: паралельні масиви =====
+        const int Capacity = 100;                          // місткість сховища (не змінюється)
+        static int[] ids = new int[Capacity];              // номер запису — призначає програма
+        static string[] articles = new string[Capacity];   // артикул (літери й цифри)
+        static string[] names = new string[Capacity];      // назва товару
+        static string[] animals = new string[Capacity];    // для якої тварини
+        static int[] categoryCodes = new int[Capacity];    // код категорії з довідника (довідник — у ЛР12)
+        static double[] weights = new double[Capacity];    // вага або об'єм, кг / л
+        static double[] prices = new double[Capacity];     // ціна, грн
+        static int[] stocks = new int[Capacity];           // залишок на складі, шт.
+        static int[] expiryDays = new int[Capacity];       // термін придатності: днів до кінця (0 — без терміну)
+        static int count = 0;                              // скільки записів зайнято
+        static int nextId = 1;                             // номер для наступного запису
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;    // щоб правильно читалися українські літери
-
-            const int Capacity = 100;                 // місткість масиву
-            double[] prices = new double[Capacity];   // ціни товарів — живуть у Main, у методи передаються параметром
-            int count = 0;                            // скільки цін уже введено
             bool running = true;                      // поки true — меню крутиться
 
             while (running)
@@ -24,26 +34,19 @@ namespace PetShop
 
                 switch (choice)
                 {
-                    case "1": ShowAbout(); Pause(); break;
-                    case "2": RunPriceTable(); Pause(); break;
-                    case "3": RunSalesTable(); Pause(); break;
+                    case "1": ShowAllProducts(); Pause(); break;
+                    case "2":
+                    case "3":
                     case "4":
-                        // введення збирається тут, у Main, а в метод іде параметром
-                        double price = ReadDouble("Ціна товару, грн: ", 0.01, 100000);
-                        int before = count;
-                        AddValue(prices, ref count, price, Capacity);
-                        Console.WriteLine($"Лічильник у Main: було {before}, стало {count}.");
-                        Pause();
-                        break;
-                    case "5": PrintValues(prices, count); Pause(); break;
-                    case "6": ShowStatistics(prices, count); Pause(); break;
+                    case "5":
+                    case "6":
                     case "7":
-                        PrintValues(prices, count);
-                        int number = ReadInt("Номер ціни для видалення: ", 1, Capacity);
-                        RemoveAt(prices, ref count, number - 1);   // номер для людини з 1, індекс з 0
-                        Pause();
-                        break;
-                    case "8": RunExperiment(); Pause(); break;
+                    case "8":
+                    case "9": Console.WriteLine("Цей пункт з'явиться в наступних роботах."); Pause(); break;
+                    case "10": SeedProducts(); Pause(); break;
+                    case "11": ShowAbout(); Pause(); break;
+                    case "12": RunPriceTable(); Pause(); break;
+                    case "13": RunSalesTable(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -54,14 +57,19 @@ namespace PetShop
         static void ShowMenu()
         {
             Console.WriteLine("=== Зоомагазин ===");
-            Console.WriteLine("1 — довідка");
-            Console.WriteLine("2 — таблиця вартості корму за вагою");
-            Console.WriteLine("3 — продажі за категоріями й днями тижня");
-            Console.WriteLine("4 — додати ціну товару");
-            Console.WriteLine("5 — показати всі ціни");
-            Console.WriteLine("6 — статистика цін");
-            Console.WriteLine("7 — видалити ціну за номером");
-            Console.WriteLine("8 — дослід: значимий і посилальний тип");
+            Console.WriteLine("1 — показати всі записи");
+            Console.WriteLine("2 — додати запис");
+            Console.WriteLine("3 — знайти за умовою");
+            Console.WriteLine("4 — змінити запис");
+            Console.WriteLine("5 — видалити запис");
+            Console.WriteLine("6 — зведена таблиця");
+            Console.WriteLine("7 — зберегти у файл");
+            Console.WriteLine("8 — завантажити з файлу");
+            Console.WriteLine("9 — експорт у CSV");
+            Console.WriteLine("10 — заповнити тестовими записами");
+            Console.WriteLine("11 — довідка");
+            Console.WriteLine("12 — таблиця вартості корму за вагою");
+            Console.WriteLine("13 — продажі за категоріями й днями тижня");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -88,7 +96,7 @@ namespace PetShop
             Console.WriteLine($"  {"код категорії (довідник)",-28}int");
             Console.WriteLine($"  {"вага або об'єм",-28}double");
             Console.WriteLine($"  {"ціна",-28}double");
-            Console.WriteLine($"  {"залишок",-28}string");
+            Console.WriteLine($"  {"залишок",-28}int");
             Console.WriteLine($"  {"термін придатності",-28}int");
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина: залишки за категоріями");
@@ -248,133 +256,77 @@ namespace PetShop
             Console.WriteLine($"{grandTotal,8}");     // загальний підсумок у правому нижньому куті
         }
 
-        // ---------- Робота з масивом цін (лаба 9) ----------
-
-        // Додає значення в кінець масиву; лічильник іде з ref, бо метод його змінює
-        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        // Читає непорожній текст, перепитує при порожньому введенні
+        static string ReadText(string prompt)
         {
-            if (count == capacity)
+            while (true)
             {
-                Console.WriteLine("Місця більше немає.");
-                return;
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(input))
+                {
+                    return input.Trim();              // Trim прибирає пробіли по краях
+                }
+                Console.WriteLine("Помилка: значення не може бути порожнім.");
             }
-            values[count] = newValue;                 // записуємо в першу вільну комірку
-            count++;
-            Console.WriteLine($"Ціну {newValue:F2} грн додано під номером {count}.");
         }
 
-        // Виводить масив до count таблицею з номерами (нічого не питає з клавіатури)
-        static void PrintValues(double[] values, int count)
+        // ---------- Товари (лаба 10) ----------
+
+        // Записує один товар у всі масиви під індексом count. Єдине місце, де заповнюються масиви
+        static void StoreProduct(string article, string name, string animal, int categoryCode,
+                                 double weight, double price, int stock, int expiry)
+        {
+            ids[count] = nextId;
+            articles[count] = article.ToUpper();
+            names[count] = name;
+            animals[count] = animal;
+            categoryCodes[count] = categoryCode;
+            weights[count] = weight;
+            prices[count] = price;
+            stocks[count] = stock;
+            expiryDays[count] = expiry;
+
+            count++;                                  // тільки ПІСЛЯ присвоєнь
+            nextId++;
+        }
+
+        // Виводить усі товари таблицею з вирівняними стовпцями
+        static void ShowAllProducts()
         {
             if (count == 0)
             {
-                Console.WriteLine("Цін поки немає.");
+                Console.WriteLine("Записів поки немає.");
                 return;
             }
-            Console.WriteLine($"{"№",4}{"Ціна, грн",14}");
-            Console.WriteLine(new string('-', 18));
-            for (int i = 0; i < count; i++)           // до count, а не до values.Length
+            Console.WriteLine($"{"№",4} {"Артикул",-12}{"Назва",-22}{"Тварина",-10}{"Кат.",5}{"Вага",8}{"Ціна, грн",11}{"Залишок",9}{"Термін",8}");
+            Console.WriteLine(new string('-', 90));
+            for (int i = 0; i < count; i++)           // до count, а не до Capacity
             {
-                Console.WriteLine($"{i + 1,4}{values[i],14:F2}");
+                string term = expiryDays[i] == 0 ? "—" : expiryDays[i].ToString();
+                Console.WriteLine($"{ids[i],4} {articles[i],-12}{names[i],-22}{animals[i],-10}{categoryCodes[i],5}{weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
             }
+            Console.WriteLine(new string('-', 90));
             Console.WriteLine($"Записів: {count}.");
         }
 
-        // Сума й середнє — через два out-параметри
-        static void Statistics(double[] values, int count, out double sum, out double average)
+        // Заповнює сховище 6 готовими записами без запитань
+        static void SeedProducts()
         {
-            sum = 0;                                  // лічильник підсумку — до циклу
-            for (int i = 0; i < count; i++)
+            if (count + 6 > Capacity)
             {
-                sum += values[i];
-            }
-            average = count > 0 ? sum / count : 0;    // без перевірки порожній набір дав би NaN
-        }
-
-        // Найбільше значення та його індекс — через out; для порожнього набору index = -1
-        static void FindMax(double[] values, int count, out double max, out int index)
-        {
-            if (count == 0)
-            {
-                max = 0;
-                index = -1;                           // -1 означає «нічого не знайдено»
+                Console.WriteLine("Недостатньо місця для тестових записів.");
                 return;
             }
-            max = values[0];
-            index = 0;
-            for (int i = 1; i < count; i++)
-            {
-                if (values[i] > max)
-                {
-                    max = values[i];
-                    index = i;
-                }
-            }
+            StoreProduct("RC-1001", "Корм Royal Canin", "кішки", 1, 2.0, 780, 14, 240);
+            StoreProduct("PD-2040", "Корм Pedigree", "собаки", 1, 10.0, 1450, 6, 25);
+            StoreProduct("DR-0310", "Ласощі Dreamies", "кішки", 2, 0.06, 45, 40, 12);
+            StoreProduct("TY-5500", "М'ячик гумовий", "собаки", 3, 0.15, 120, 25, 0);
+            StoreProduct("VT-7015", "Вітаміни для птахів", "птахи", 6, 0.05, 95, 8, 90);
+            StoreProduct("SH-3302", "Шампунь для собак", "собаки", 5, 0.25, 210, 11, 400);
+
+            Console.WriteLine($"Додано 6 тестових записів. Усього записів: {count}.");
         }
 
-        // Пункт 6: виводить статистику, отриману з Statistics і FindMax
-        static void ShowStatistics(double[] values, int count)
-        {
-            if (count == 0)
-            {
-                Console.WriteLine("Цін поки немає — статистику рахувати нема з чого.");
-                return;
-            }
-            Statistics(values, count, out double sum, out double average);
-            FindMax(values, count, out double max, out int index);
-            Console.WriteLine($"Кількість цін:   {count}");
-            Console.WriteLine($"Сума:            {sum:F2} грн");
-            Console.WriteLine($"Середня ціна:    {average:F2} грн");
-            Console.WriteLine($"Найдорожчий:     {max:F2} грн (номер {index + 1})");
-        }
-
-        // Видаляє елемент з індексом index, зсуваючи решту вліво, і зменшує лічильник
-        static void RemoveAt(double[] values, ref int count, int index)
-        {
-            if (index < 0 || index >= count)
-            {
-                Console.WriteLine("Немає ціни з таким номером. Нічого не змінено.");
-                return;
-            }
-            double removed = values[index];
-            for (int i = index; i < count - 1; i++)   // кожен наступний стає на місце попереднього
-            {
-                values[i] = values[i + 1];
-            }
-            count--;
-            values[count] = 0;                        // звільнене місце в кінці обнуляємо
-            Console.WriteLine($"Ціну {removed:F2} грн видалено. Залишилось записів: {count}.");
-        }
-
-        // ---------- Дослід: значимий і посилальний тип ----------
-
-        // Намагається змінити int-параметр без ref — змінюється тільки копія
-        static void TryChangeNumber(int number)
-        {
-            number = 999;
-        }
-
-        // Змінює елемент масиву — масив посилальний, тому зміна видна ззовні
-        static void ChangeFirstElement(double[] values)
-        {
-            values[0] = 999;
-        }
-
-        // Пункт 8: показує значення до й після виклику обох методів (на окремих даних)
-        static void RunExperiment()
-        {
-            int number = 5;
-            double[] demo = { 100, 200, 300 };
-
-            Console.WriteLine("1) int без ref:");
-            Console.WriteLine($"   до виклику:    number = {number}");
-            TryChangeNumber(number);
-            Console.WriteLine($"   після виклику: number = {number}   — не змінилось, метод змінив копію");
-            Console.WriteLine();
-            Console.WriteLine("2) елемент масиву:");
-            Console.WriteLine($"   до виклику:    demo[0] = {demo[0]}");
-            ChangeFirstElement(demo);
-            Console.WriteLine($"   після виклику: demo[0] = {demo[0]}   — змінилось, метод отримав посилання на той самий масив");
-        }
     }
 }
