@@ -1240,6 +1240,18 @@ namespace PetShop
             }
         }
 
+        // Логін: 3–20 символів, тільки латинські літери, цифри, «_» і «.» — без пробілів і «;»
+        static bool LooksLikeLogin(string value)
+        {
+            if (value.Length < 3 || value.Length > 20) return false;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = char.ToLower(value[i]);
+                if (!(c >= 'a' && c <= 'z') && !char.IsDigit(c) && c != '_' && c != '.') return false;
+            }
+            return true;
+        }
+
         // Записує користувача в усі масиви. Єдине місце, де заповнюються масиви користувачів
         static void SaveUser(string login, int hash, string fullName, string role)
         {
@@ -1299,10 +1311,10 @@ namespace PetShop
                 Console.WriteLine("Більше користувачів додати не можна.");
                 return false;
             }
-            string login = ReadText("Логін (3–20 символів): ");
-            if (login.Length < 3 || login.Length > 20)
+            string login = ReadText("Логін (3–20 символів: латинські літери, цифри, «_», «.»): ");
+            if (!LooksLikeLogin(login))                     // «;» у логіні ламав рядок у users.txt
             {
-                Console.WriteLine("Логін має бути від 3 до 20 символів.");
+                Console.WriteLine("Логін має бути від 3 до 20 символів: латинські літери, цифри, «_» або «.».");
                 return false;
             }
             for (int i = 0; i < userCount; i++)
