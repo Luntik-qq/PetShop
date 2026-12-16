@@ -1807,6 +1807,7 @@ namespace PetShop
                 else if (name.Length > 60 || !LooksLikeTitle(name)) reason = $"назва «{name}» некоректна";
                 else if (!LooksLikeName(animal)) reason = $"тварина «{animal}» некоректна";
                 else if (categoryIndex == -1) reason = $"категорії «{category}» немає в довіднику";
+                else if (!categoryActive[categoryIndex]) reason = $"категорія «{category}» вимкнена";   // вимкнену не пропонуємо — і не імпортуємо
                 else if (!okWeight) reason = $"«{parts[5]}» не є числом (вага)";
                 else if (weight <= 0 || weight > 1000) reason = $"вага {weight} поза межами 0–1000";
                 else if (!okPrice || price <= 0) reason = $"ціна «{parts[6]}» некоректна";
