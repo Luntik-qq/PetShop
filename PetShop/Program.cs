@@ -412,9 +412,12 @@ namespace PetShop
             }
             // 1) збираємо всі поля в локальні змінні
             string article = ReadText("Артикул (3–12 символів: латинські літери, цифри, дефіс): ");
-            while (!LooksLikeArticle(article))
+            while (!LooksLikeArticle(article) || FindProductByArticle(article) != -1)
             {
-                Console.WriteLine("Помилка: 3–12 символів, тільки латинські літери, цифри й дефіс.");
+                if (!LooksLikeArticle(article))
+                    Console.WriteLine("Помилка: 3–12 символів, тільки латинські літери, цифри й дефіс.");
+                else
+                    Console.WriteLine($"Помилка: товар з артикулом {article.ToUpper()} уже є.");   // артикул має бути унікальним
                 article = ReadText("Артикул: ");
             }
             string name = ReadText("Назва: ");
@@ -640,6 +643,16 @@ namespace PetShop
             else SearchAllFields();
         }
 
+        // Індекс товару з таким артикулом (без урахування регістру) або -1
+        static int FindProductByArticle(string article)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (articles[i].ToUpper() == article.ToUpper()) return i;
+            }
+            return -1;
+        }
+
         // Повертає індекс запису з заданим номером або -1, якщо такого немає
         static int FindIndexById(int id)
         {
@@ -704,9 +717,15 @@ namespace PetShop
             Console.WriteLine($"Зміна товару №{id}. Порожній Enter — лишити як є.");
 
             string article = EditText("Артикул", articles[index]);
+            int sameArticle = FindProductByArticle(article);
             if (!LooksLikeArticle(article))
             {
                 Console.WriteLine("  Некоректний артикул, лишаю старий.");
+                article = articles[index];
+            }
+            else if (sameArticle != -1 && sameArticle != index)   // такий артикул уже в ІНШОГО товару
+            {
+                Console.WriteLine("  Такий артикул уже є в іншого товару, лишаю старий.");
                 article = articles[index];
             }
             articles[index] = article.ToUpper();
@@ -1772,6 +1791,7 @@ namespace PetShop
 
                 string reason = "";                   // порожньо — рядок добрий
                 if (!LooksLikeArticle(article)) reason = $"артикул «{article}» некоректний";
+                else if (FindProductByArticle(article) != -1) reason = $"артикул «{article}» уже є в сховищі";
                 else if (name.Length > 60 || !LooksLikeTitle(name)) reason = $"назва «{name}» некоректна";
                 else if (!LooksLikeName(animal)) reason = $"тварина «{animal}» некоректна";
                 else if (categoryIndex == -1) reason = $"категорії «{category}» немає в довіднику";
