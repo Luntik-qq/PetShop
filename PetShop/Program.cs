@@ -549,10 +549,12 @@ namespace PetShop
             }
             Console.WriteLine("1 — за частиною назви");
             Console.WriteLine("2 — за діапазоном ціни");
-            int kind = ReadInt("Вид пошуку: ", 1, 2);
+            Console.WriteLine("3 — по всіх текстових полях");
+            int kind = ReadInt("Вид пошуку: ", 1, 3);
             Console.WriteLine();
             if (kind == 1) SearchByName();
-            else SearchByPrice();
+            else if (kind == 2) SearchByPrice();
+            else SearchAllFields();
         }
 
         // Повертає індекс запису з заданим номером або -1, якщо такого немає
@@ -1032,5 +1034,44 @@ namespace PetShop
             return value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        // Пошук одразу по всіх текстових полях; показує, в якому полі знайшлося
+        static void SearchAllFields()
+        {
+            Console.Write("Що шукати (артикул, назва, тварина, категорія): ");
+            string query = Normalize(Console.ReadLine());
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Нічого шукати.");
+                return;
+            }
+
+            Console.WriteLine("1 — будь-де в значенні");
+            Console.WriteLine("2 — тільки з початку значення");
+            bool fromStart = ReadInt("Режим: ", 1, 2) == 2;
+            Console.WriteLine();
+
+            int found = 0;
+            for (int i = 0; i < count; i++)
+            {
+                string where = "";                    // сюди збираємо назви полів, де є збіг
+                if (HasText(articles[i], query, fromStart)) where += "артикул, ";
+                if (HasText(names[i], query, fromStart)) where += "назва, ";
+                if (HasText(animals[i], query, fromStart)) where += "тварина, ";
+                if (HasText(CategoryName(categoryCodes[i]), query, fromStart)) where += "категорія, ";
+
+                if (where.Length > 0)                 // знайшлося хоч в одному полі
+                {
+                    if (found == 0) ShowTableTop();
+                    PrintProduct(i);
+                    Console.WriteLine($"       збіг у полі: {where.TrimEnd(',', ' ')}");   // прибираємо кому в кінці
+                    found++;
+                }
+            }
+
+            if (found == 0)
+                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
+            else
+                Console.WriteLine($"Знайдено: {found}.");
+        }
     }
 }
