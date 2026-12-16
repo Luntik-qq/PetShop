@@ -141,6 +141,7 @@ namespace PetShop
                     case "14": ShowTotals(); Pause(); break;
                     case "15": ManageCategories(); Pause(); break;
                     case "16": ShowCodesChar(); Pause(); break;
+                    case "17": ChangePassword(); Pause(); break;
                     case "18": ShowHash(); Pause(); break;
                     case "0": running = false; break;          // вихід з облікового запису — назад на стартовий екран
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
@@ -150,26 +151,31 @@ namespace PetShop
             Console.Clear();
         }
 
-        // Виводить головне меню
+        // Виводить головне меню залежно від ролі: користувач бачить менше пунктів
         static void ShowMenu()
         {
-            Console.WriteLine($"=== Зоомагазин === ({logins[currentUser]})");
+            bool admin = IsAdmin();
+            Console.WriteLine($"=== Зоомагазин === ({logins[currentUser]}, {roles[currentUser]})");
             Console.WriteLine("1 — показати всі записи");
-            Console.WriteLine("2 — додати запис");
+            if (admin) Console.WriteLine("2 — додати запис");
             Console.WriteLine("3 — знайти за умовою");
-            Console.WriteLine("4 — змінити запис");
-            Console.WriteLine("5 — видалити запис");
+            if (admin) Console.WriteLine("4 — змінити запис");
+            if (admin) Console.WriteLine("5 — видалити запис");
             Console.WriteLine("6 — зведена таблиця");
-            Console.WriteLine("7 — зберегти у файл");
-            Console.WriteLine("8 — завантажити з файлу");
-            Console.WriteLine("9 — експорт у CSV");
-            Console.WriteLine("10 — заповнити тестовими записами");
+            if (admin)
+            {
+                Console.WriteLine("7 — зберегти у файл");
+                Console.WriteLine("8 — завантажити з файлу");
+                Console.WriteLine("9 — експорт у CSV");
+                Console.WriteLine("10 — заповнити тестовими записами");
+            }
             Console.WriteLine("11 — довідка");
             Console.WriteLine("12 — таблиця вартості корму за вагою");
             Console.WriteLine("13 — продажі за категоріями й днями тижня");
             Console.WriteLine("14 — підсумки");
-            Console.WriteLine("15 — довідник категорій");
+            if (admin) Console.WriteLine("15 — довідник категорій");
             Console.WriteLine("16 — дослід: коди символів і байти UTF-8");
+            Console.WriteLine("17 — змінити пароль");
             Console.WriteLine("18 — дослід: відбиток пароля");
             Console.WriteLine("0 — вийти з облікового запису");
             Console.Write("Ваш вибір: ");
@@ -377,6 +383,7 @@ namespace PetShop
         // Додає новий товар: збирає поля з перевіркою, номер призначає програма
         static void AddProduct()
         {
+            if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             if (count == Capacity)                    // перевірка ДО введення
             {
                 Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
@@ -452,6 +459,7 @@ namespace PetShop
         // Заповнює сховище 6 готовими записами без запитань
         static void SeedProducts()
         {
+            if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             if (count + 6 > Capacity)
             {
                 Console.WriteLine("Недостатньо місця для тестових записів.");
@@ -661,6 +669,7 @@ namespace PetShop
         // Пункт 4: зміна запису за номером. Номер не редагується
         static void EditProduct()
         {
+            if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -714,6 +723,7 @@ namespace PetShop
         // Пункт 5: видалення товару за номером зі зсувом усіх масивів і підтвердженням
         static void DeleteProduct()
         {
+            if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             if (count == 0)                           // перевірка 1: порожнє сховище
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -904,6 +914,7 @@ namespace PetShop
         // Пункт 15: підменю довідника
         static void ManageCategories()
         {
+            if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             Console.WriteLine("1 — показати довідник");
             Console.WriteLine("2 — додати категорію");
             Console.WriteLine("3 — вимкнути / увімкнути категорію");
@@ -1290,5 +1301,43 @@ namespace PetShop
             return -1;
         }
 
+        // Чи той, хто увійшов, — адміністратор
+        static bool IsAdmin()
+        {
+            return currentUser != -1 && roles[currentUser] == "адміністратор";
+        }
+
+        // Перевірка прав усередині методу: не адмін — відмова. Сховати пункт меню — ще не заборона
+        static bool CheckAdmin()
+        {
+            if (IsAdmin()) return true;
+            Console.WriteLine("Ця дія доступна лише адміністратору.");
+            return false;
+        }
+
+        // Зміна пароля: перевіряємо поточний за відбитком, новий питаємо двічі
+        static void ChangePassword()
+        {
+            string current = ReadPassword("Поточний пароль: ");
+            if (PasswordHash(current) != hashes[currentUser])   // порівнюємо відбитки, а не паролі
+            {
+                Console.WriteLine("Поточний пароль неправильний.");
+                return;
+            }
+            string newPassword = ReadPassword("Новий пароль (від 4 символів): ");
+            if (newPassword.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return;
+            }
+            string again = ReadPassword("Повторіть новий пароль: ");
+            if (newPassword != again)
+            {
+                Console.WriteLine("Паролі не збіглися, пароль не змінено.");
+                return;
+            }
+            hashes[currentUser] = PasswordHash(newPassword);
+            Console.WriteLine("Пароль змінено.");
+        }
     }
 }
