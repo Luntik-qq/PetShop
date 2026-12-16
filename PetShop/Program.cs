@@ -1656,11 +1656,144 @@ namespace PetShop
             }
         }
 
+        // Ділить рядок CSV на поля з урахуванням лапок: кома всередині "..." — не роздільник
+        static string[] SplitCsvLine(string line)
+        {
+            // перший прохід — рахуємо, скільки полів, щоб створити масив потрібного розміру
+            int fields = 1;
+            bool inQuotes = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                if (line[i] == '"') inQuotes = !inQuotes;
+                else if (line[i] == Separator && !inQuotes) fields++;
+            }
+
+            // другий прохід — збираємо поля
+            string[] parts = new string[fields];
+            int k = 0;
+            string current = "";
+            inQuotes = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (c == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        current += '"';               // "" всередині лапок — це одна лапка
+                        i++;
+                    }
+                    else inQuotes = !inQuotes;        // відкрили або закрили лапки
+                }
+                else if (c == Separator && !inQuotes)
+                {
+                    parts[k] = current;               // поле закінчилось
+                    k++;
+                    current = "";
+                }
+                else current += c;
+            }
+            parts[k] = current;                       // останнє поле
+            return parts;
+        }
+
+        // Читає файл. Кожен виняток — окремою гілкою зі своїм повідомленням. Повертає null, якщо не вдалося
+        static string[] ReadCsvLines(string path)
+        {
+            try
+            {
+                return File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)             // конкретні винятки — ПЕРЕД IOException
+            {
+                Console.WriteLine($"Файл не знайдено: {path}");
+                Console.WriteLine("Спершу зробіть експорт або покладіть файл products.csv у папку програми.");
+            }
+            catch (IOException e)                     // загальніший — останнім
+            {
+                Console.WriteLine($"Файл зайнятий іншою програмою: {e.Message}");
+                Console.WriteLine("Можливо, він відкритий в Excel — закрийте його.");
+            }
+            return null;
+        }
+
+        // Імпорт із products.csv: прочитане додається до наявних; битий рядок пропускаємо і пояснюємо чому
+        static void ImportCsv()
+        {
+            string[] lines = ReadCsvLines(PathTo("products.csv"));
+            if (lines == null) return;                // файл не прочитано — сховище НЕ чіпаємо
+
+            string[] rejected = new string[lines.Length];  // причини відкинутих рядків
+            int rejectedCount = 0;
+            int read = 0, accepted = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int number = i + 1;                   // номер рядка у файлі — для звіту
+                if (lines[i].Trim().Length == 0) continue;   // порожні рядки пропускаємо
+                string[] parts = SplitCsvLine(lines[i]);
+                if (i == 0 && !int.TryParse(parts[0], out _)) continue;   // перше поле не число — це заголовок
+
+                read++;
+                if (parts.Length != 9)
+                {
+                    rejected[rejectedCount++] = $"рядок {number}: полів {parts.Length} замість 9";
+                    continue;
+                }
+
+                string article = parts[1].Trim().ToUpper();
+                string name = Normalize(parts[2]);
+                string animal = Normalize(parts[3]);
+                string category = Normalize(parts[4]);
+                bool okWeight = double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out double weight);
+                bool okPrice = double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double price);
+                bool okStock = int.TryParse(parts[7], out int stock);
+                bool okExpiry = int.TryParse(parts[8], out int expiry);
+                int categoryIndex = FindCategoryByName(category);
+
+                string reason = "";                   // порожньо — рядок добрий
+                if (!LooksLikeArticle(article)) reason = $"артикул «{article}» некоректний";
+                else if (name.Length > 60 || !LooksLikeTitle(name)) reason = $"назва «{name}» некоректна";
+                else if (!LooksLikeName(animal)) reason = $"тварина «{animal}» некоректна";
+                else if (categoryIndex == -1) reason = $"категорії «{category}» немає в довіднику";
+                else if (!okWeight) reason = $"«{parts[5]}» не є числом (вага)";
+                else if (weight <= 0 || weight > 1000) reason = $"вага {weight} поза межами 0–1000";
+                else if (!okPrice || price <= 0) reason = $"ціна «{parts[6]}» некоректна";
+                else if (!okStock || stock < 0) reason = $"залишок «{parts[7]}» некоректний";
+                else if (!okExpiry || expiry < 0 || expiry > 3650) reason = $"термін «{parts[8]}» некоректний";
+
+                if (reason != "")
+                {
+                    rejected[rejectedCount++] = $"рядок {number}: {reason}";
+                    continue;
+                }
+                if (count == Capacity) break;         // сховище повне
+                StoreProduct(article, name, animal, categoryIds[categoryIndex], weight, price, stock, expiry);
+                accepted++;
+            }
+
+            // звіт про імпорт
+            Console.WriteLine();
+            Console.WriteLine($"Прочитано рядків: {read}");
+            Console.WriteLine($"Прийнято:         {accepted}");
+            Console.WriteLine($"Відкинуто:        {rejectedCount}");
+            for (int i = 0; i < rejectedCount; i++)
+            {
+                Console.WriteLine($"  {rejected[i]}");
+            }
+            Console.WriteLine($"Усього товарів у сховищі: {count}");
+        }
+
         // Пункт 9: підменю CSV
         static void CsvMenu()
         {
             if (!CheckAdmin()) return;
-            ExportCsv();
+            Console.WriteLine("1 — експорт у CSV");
+            Console.WriteLine("2 — імпорт із CSV");
+            int action = ReadInt("Дія: ", 1, 2);
+            Console.WriteLine();
+            if (action == 1) ExportCsv();
+            else ImportCsv();
         }
     }
 }
