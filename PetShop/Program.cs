@@ -36,7 +36,7 @@ namespace PetShop
                 {
                     case "1": ShowAllProducts(); Pause(); break;
                     case "2": AddProduct(); Pause(); break;
-                    case "3":
+                    case "3": SearchProducts(); Pause(); break;
                     case "4":
                     case "5":
                     case "6":
@@ -333,12 +333,10 @@ namespace PetShop
                 Console.WriteLine("Записів поки немає.");
                 return;
             }
-            Console.WriteLine($"{"№",4} {"Артикул",-12}{"Назва",-22}{"Тварина",-10}{"Кат.",5}{"Вага",8}{"Ціна, грн",11}{"Залишок",9}{"Термін",8}");
-            Console.WriteLine(new string('-', 90));
+            PrintProductHeader();
             for (int i = 0; i < count; i++)           // до count, а не до Capacity
             {
-                string term = expiryDays[i] == 0 ? "—" : expiryDays[i].ToString();
-                Console.WriteLine($"{ids[i],4} {articles[i],-12}{names[i],-22}{animals[i],-10}{categoryCodes[i],5}{weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
+                PrintProductRow(i);
             }
             Console.WriteLine(new string('-', 90));
             Console.WriteLine($"Записів: {count}.");
@@ -409,5 +407,88 @@ namespace PetShop
             }
             Console.WriteLine($"Товарів із терміном до 30 днів: {CountExpiringSoon(expiryDays, count, 30)} з {count}.");
         }
+
+        // ---------- Пошук, зміна, видалення, підсумки (лаба 11) ----------
+
+        // Шапка таблиці товарів
+        static void PrintProductHeader()
+        {
+            Console.WriteLine($"{"№",4} {"Артикул",-12}{"Назва",-22}{"Тварина",-10}{"Кат.",5}{"Вага",8}{"Ціна, грн",11}{"Залишок",9}{"Термін",8}");
+            Console.WriteLine(new string('-', 90));
+        }
+
+        // Один рядок таблиці — товар з індексом i
+        static void PrintProductRow(int i)
+        {
+            string term = expiryDays[i] == 0 ? "—" : expiryDays[i].ToString();
+            Console.WriteLine($"{ids[i],4} {articles[i],-12}{names[i],-22}{animals[i],-10}{categoryCodes[i],5}{weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
+        }
+
+        // Пошук за частиною назви: виводить усі збіги таблицею й кількість знайденого
+        static void SearchByName()
+        {
+            string query = ReadText("Частина назви: ");
+            int found = 0;                            // лічильник збігів — до циклу
+
+            for (int i = 0; i < count; i++)
+            {
+                if (names[i].Contains(query))
+                {
+                    if (found == 0) PrintProductHeader();   // шапку друкуємо тільки при першому збігу
+                    PrintProductRow(i);
+                    found++;
+                }
+            }
+
+            if (found == 0)
+                Console.WriteLine($"Товарів, у назві яких є «{query}», не знайдено.");
+            else
+                Console.WriteLine($"Знайдено: {found}.");
+        }
+
+        // Пошук за діапазоном ціни; верхня межа не може бути меншою за нижню
+        static void SearchByPrice()
+        {
+            double from = ReadDouble("Ціна від, грн: ", 0, 1000000);
+            double to = ReadDouble("Ціна до, грн: ", 0, 1000000);
+            while (to < from)
+            {
+                Console.WriteLine($"Помилка: верхня межа ({to}) менша за нижню ({from}).");
+                to = ReadDouble("Ціна до, грн: ", 0, 1000000);
+            }
+
+            int found = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (prices[i] >= from && prices[i] <= to)
+                {
+                    if (found == 0) PrintProductHeader();
+                    PrintProductRow(i);
+                    found++;
+                }
+            }
+
+            if (found == 0)
+                Console.WriteLine($"Товарів у діапазоні {from}–{to} грн не знайдено.");
+            else
+                Console.WriteLine($"Знайдено: {found}.");
+        }
+
+        // Пункт 3: вибір виду пошуку
+        static void SearchProducts()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє, шукати нічого.");
+                return;
+            }
+            Console.WriteLine("1 — за частиною назви");
+            Console.WriteLine("2 — за діапазоном ціни");
+            int kind = ReadInt("Вид пошуку: ", 1, 2);
+            Console.WriteLine();
+            if (kind == 1) SearchByName();
+            else SearchByPrice();
+        }
+
     }
 }
