@@ -69,14 +69,49 @@ namespace PetShop
             Console.WriteLine("і товар із близьким терміном придатності.");
         }
 
-        // Читає дробове число; приймає і кому, і крапку
-        static bool TryReadDouble(string prompt, out double value)
+        // Читає дробове число в межах [min; max]; питає знову, доки не введуть правильно
+        // Приймає і кому, і крапку
+        static double ReadDouble(string prompt, double min, double max)
         {
-            Console.Write(prompt);
-            string text = Console.ReadLine();
-            if (text == null) text = "";
-            text = text.Trim().Replace(',', '.');
-            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = Console.ReadLine();
+                if (text == null) text = "";
+                text = text.Trim().Replace(',', '.');
+
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+                {
+                    Console.WriteLine("Помилка: потрібно ввести число.");
+                    continue;                         // питаємо знову
+                }
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: число має бути від {min} до {max}.");
+                    continue;
+                }
+                return value;                         // прийнятне значення — повертаємо
+            }
+        }
+
+        // Читає ціле число в межах [min; max]; питає знову, доки не введуть правильно
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                if (!int.TryParse(Console.ReadLine(), out int value))
+                {
+                    Console.WriteLine("Помилка: потрібно ввести ціле число.");
+                    continue;
+                }
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: число має бути від {min} до {max}.");
+                    continue;
+                }
+                return value;
+            }
         }
 
         // Знижка залежно від ваги: від 3 кг — 5 %, від 5 кг — 10 %
@@ -96,23 +131,10 @@ namespace PetShop
         // Пункт 2: питає межі й крок, потім будує таблицю
         static void RunPriceTable()
         {
-            if (!TryReadDouble("Вага від, кг: ", out double from) ||
-                !TryReadDouble("Вага до, кг: ", out double to) ||
-                !TryReadDouble("Крок, кг: ", out double step))
-            {
-                Console.WriteLine("Помилка: потрібно ввести число.");
-                return;
-            }
-            if (from <= 0 || to < from)
-            {
-                Console.WriteLine("Помилка: вага має бути додатною, а «до» — не меншою за «від».");
-                return;
-            }
-            if (step <= 0)
-            {
-                Console.WriteLine("Помилка: крок має бути більшим за нуль, інакше цикл не закінчиться.");
-                return;
-            }
+            double from = ReadDouble("Вага від, кг: ", 0.1, 50);
+            double to = ReadDouble("Вага до, кг: ", from, 50);    // «до» не може бути меншим за «від»
+            double step = ReadDouble("Крок, кг: ", 0.1, 10);       // нульовий і від'ємний крок не пройдуть
+
             if ((to - from) / step + 1 > 50)
             {
                 Console.WriteLine("Помилка: забагато рядків (більше 50). Збільште крок.");
@@ -152,18 +174,8 @@ namespace PetShop
             string[] categories = { "Корм", "Ласощі", "Іграшки", "Аксесуари", "Гігієна", "Ветпрепарати" };
             string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
 
-            Console.Write($"Скільки категорій показати (1–{categories.Length}): ");
-            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0 || rows > categories.Length)
-            {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {categories.Length}.");
-                return;
-            }
-            Console.Write($"Скільки днів показати (1–{days.Length}): ");
-            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0 || cols > days.Length)
-            {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {days.Length}.");
-                return;
-            }
+            int rows = ReadInt($"Скільки категорій показати (1–{categories.Length}): ", 1, categories.Length);
+            int cols = ReadInt($"Скільки днів показати (1–{days.Length}): ", 1, days.Length);
             Console.WriteLine();
             ShowSalesTable(categories, days, rows, cols);
         }
