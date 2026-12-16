@@ -14,39 +14,30 @@ namespace PetShop
 
             while (running)
             {
-                Console.WriteLine("=== Зоомагазин ===");
-                Console.WriteLine("1 — довідка");
-                Console.WriteLine("2 — таблиця вартості корму за вагою");
-                Console.WriteLine("3 — продажі за категоріями й днями тижня");
-                Console.WriteLine("0 — вихід");
-                Console.Write("Ваш вибір: ");
-                string choice = Console.ReadLine();   // читаємо рядок, а не int — тоді Enter і літери не валять програму
+                ShowMenu();
+                string choice = Console.ReadLine();   // пункт меню читаємо рядком — Enter і літери не валять програму
                 Console.WriteLine();
 
                 switch (choice)
                 {
-                    case "1":
-                        ShowAbout();
-                        Pause();
-                        break;
-                    case "2":
-                        ShowPriceTable();
-                        Pause();
-                        break;
-                    case "3":
-                        ShowSalesTable();
-                        Pause();
-                        break;
-                    case "0":
-                        running = false;              // саме це завершує цикл, а не break
-                        Console.WriteLine("До побачення.");
-                        break;
-                    default:
-                        Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
-                        Pause();
-                        break;
+                    case "1": ShowAbout(); Pause(); break;
+                    case "2": ShowPriceTable(); Pause(); break;
+                    case "3": ShowSalesTable(); Pause(); break;
+                    case "0": running = false; Console.WriteLine("До побачення."); break;
+                    default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        // Виводить головне меню
+        static void ShowMenu()
+        {
+            Console.WriteLine("=== Зоомагазин ===");
+            Console.WriteLine("1 — довідка");
+            Console.WriteLine("2 — таблиця вартості корму за вагою");
+            Console.WriteLine("3 — продажі за категоріями й днями тижня");
+            Console.WriteLine("0 — вихід");
+            Console.Write("Ваш вибір: ");
         }
 
         // Пауза перед поверненням у меню та очищення екрана
