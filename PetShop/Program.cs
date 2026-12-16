@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace PetShop
@@ -40,6 +41,8 @@ namespace PetShop
         static int nextUserId = 1;                              // код для наступного
         static int currentUser = -1;                            // індекс того, хто увійшов; -1 — ніхто не увійшов
 
+        const char Separator = ';';                             // роздільник полів у файлах
+
         // Назви стовпців зведеної таблиці — для якої тварини
         static string[] animalGroups = { "кішки", "собаки", "птахи", "гризуни", "інші" };
 
@@ -75,7 +78,9 @@ namespace PetShop
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;    // щоб правильно читалися українські літери
-            CreateFirstAdmin();                       // тільки якщо користувачів немає
+            Console.WriteLine($"Папка з файлами даних: {AppContext.BaseDirectory}");
+            LoadProducts();                           // автоматичне завантаження при запуску
+            CreateFirstAdmin();                       // тільки якщо в users.txt нікого немає
 
             while (true)
             {
@@ -131,7 +136,7 @@ namespace PetShop
                     case "4": EditProduct(); Pause(); break;
                     case "5": DeleteProduct(); Pause(); break;
                     case "6": ShowGrid(); Pause(); break;
-                    case "7":
+                    case "7": if (CheckAdmin()) SaveProducts(); Pause(); break;
                     case "8":
                     case "9": Console.WriteLine("Цей пункт з'явиться в наступних роботах."); Pause(); break;
                     case "10": SeedProducts(); Pause(); break;
@@ -1339,5 +1344,134 @@ namespace PetShop
             hashes[currentUser] = PasswordHash(newPassword);
             Console.WriteLine("Пароль змінено.");
         }
+
+        // ---------- Файли (лаба 15) ----------
+
+        // Повний шлях до файлу даних: файли лежать у папці програми (bin\Debug\...), а не поруч із кодом
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);   // Path.Combine сам ставить «\» між частинами
+        }
+
+        // Записує рядки у файл. Повертає false, якщо не вдалося (файл відкритий, немає прав)
+        static bool WriteLinesToFile(string name, string[] lines)
+        {
+            try
+            {
+                File.WriteAllLines(PathTo(name), lines, Encoding.UTF8);   // затирає старий вміст новим
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти {name}: {e.Message}");
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти {name}: {e.Message}");
+            }
+            return false;
+        }
+
+        // Читає всі рядки файлу або null, якщо файлу немає чи він недоступний
+        static string[] ReadLinesFromFile(string name)
+        {
+            string path = PathTo(name);
+            if (!File.Exists(path))                   // перший запуск — файлу ще немає, це не помилка
+            {
+                Console.WriteLine($"Файл {name} не знайдено, починаємо з порожнього.");
+                return null;
+            }
+            try
+            {
+                return File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати {name}: {e.Message}");
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати {name}: {e.Message}");
+            }
+            return null;
+        }
+
+        // Зберігає всі товари у products.txt: один рядок на товар, поля через «;»
+        static bool SaveProducts()
+        {
+            string[] lines = new string[count];       // розміром count, а не Capacity — без порожніх рядків
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = ids[i] + ";"
+                    + articles[i] + ";"
+                    + names[i] + ";"
+                    + animals[i] + ";"
+                    + categoryCodes[i] + ";"
+                    + weights[i].ToString(CultureInfo.InvariantCulture) + ";"   // з крапкою, а не комою
+                    + prices[i].ToString(CultureInfo.InvariantCulture) + ";"
+                    + stocks[i] + ";"
+                    + expiryDays[i];
+            }
+            if (!WriteLinesToFile("products.txt", lines)) return false;
+            Console.WriteLine($"Збережено товарів: {count}.");
+            return true;
+        }
+
+        // Завантажує товари з products.txt. Битий рядок пропускаємо, а не падаємо
+        static void LoadProducts()
+        {
+            string[] lines = ReadLinesFromFile("products.txt");
+            if (lines == null) return;
+
+            count = 0;                                // обнуляємо сховище, інакше записи подвояться
+            int bad = 0;                              // скільки битих рядків пропустили
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;   // порожній рядок (часто останній) — пропускаємо
+                if (count == Capacity)
+                {
+                    Console.WriteLine("У файлі більше товарів, ніж уміщає сховище. Решту пропущено.");
+                    break;
+                }
+                string[] parts = lines[i].Split(Separator);
+                if (parts.Length != 9)                // неповний рядок — пропускаємо
+                {
+                    bad++;
+                    continue;
+                }
+                // TryParse замість Parse: один зіпсований рядок не зламає все завантаження
+                if (!int.TryParse(parts[0], out int id)
+                    || !int.TryParse(parts[4], out int categoryCode)
+                    || !double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out double weight)
+                    || !double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double price)
+                    || !int.TryParse(parts[7], out int stock)
+                    || !int.TryParse(parts[8], out int expiry))
+                {
+                    bad++;
+                    continue;
+                }
+                ids[count] = id;
+                articles[count] = parts[1];
+                names[count] = parts[2];
+                animals[count] = parts[3];
+                categoryCodes[count] = categoryCode;
+                weights[count] = weight;
+                prices[count] = price;
+                stocks[count] = stock;
+                expiryDays[count] = expiry;
+                count++;
+            }
+
+            nextId = 1;                               // наступний номер — більший за всі завантажені
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] >= nextId) nextId = ids[i] + 1;
+            }
+
+            Console.Write($"Завантажено товарів: {count}.");
+            if (bad > 0) Console.Write($" Пропущено битих рядків: {bad}.");
+            Console.WriteLine();
+        }
+
     }
 }
