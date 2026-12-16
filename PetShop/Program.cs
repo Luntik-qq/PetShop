@@ -1709,6 +1709,14 @@ namespace PetShop
                 Console.WriteLine($"Файл не знайдено: {path}");
                 Console.WriteLine("Спершу зробіть експорт або покладіть файл products.csv у папку програми.");
             }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Папку з файлом не знайдено.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав на читання цього файлу.");
+            }
             catch (IOException e)                     // загальніший — останнім
             {
                 Console.WriteLine($"Файл зайнятий іншою програмою: {e.Message}");
@@ -1717,15 +1725,26 @@ namespace PetShop
             return null;
         }
 
-        // Імпорт із products.csv: прочитане додається до наявних; битий рядок пропускаємо і пояснюємо чому
+        // Імпорт із products.csv: користувач обирає «додати» чи «замінити»; битий рядок пропускаємо і пояснюємо чому
         static void ImportCsv()
         {
+            Console.WriteLine("1 — додати прочитане до наявних товарів");
+            Console.WriteLine("2 — замінити ним усе сховище");
+            bool replace = ReadInt("Режим імпорту: ", 1, 2) == 2;
+
             string[] lines = ReadCsvLines(PathTo("products.csv"));
             if (lines == null) return;                // файл не прочитано — сховище НЕ чіпаємо
 
+            if (replace)
+            {
+                count = 0;                            // чистимо тільки ПІСЛЯ того, як файл успішно прочитано
+                nextId = 1;
+                hasChanges = true;
+            }
+
             string[] rejected = new string[lines.Length];  // причини відкинутих рядків
             int rejectedCount = 0;
-            int read = 0, accepted = 0;
+            int read = 0, accepted = 0, overflow = 0;
 
             for (int i = 0; i < lines.Length; i++)
             {
@@ -1767,7 +1786,11 @@ namespace PetShop
                     rejected[rejectedCount++] = $"рядок {number}: {reason}";
                     continue;
                 }
-                if (count == Capacity) break;         // сховище повне
+                if (count == Capacity)                // сховище повне — рахуємо, скільки не влізло
+                {
+                    overflow++;
+                    continue;
+                }
                 StoreProduct(article, name, animal, categoryIds[categoryIndex], weight, price, stock, expiry);
                 accepted++;
             }
@@ -1781,6 +1804,8 @@ namespace PetShop
             {
                 Console.WriteLine($"  {rejected[i]}");
             }
+            if (overflow > 0)
+                Console.WriteLine($"Не вмістилося (сховище заповнене, місткість {Capacity}): {overflow}");
             Console.WriteLine($"Усього товарів у сховищі: {count}");
         }
 
