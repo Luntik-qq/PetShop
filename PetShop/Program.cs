@@ -342,6 +342,7 @@ namespace PetShop
             }
             Console.WriteLine(new string('-', 90));
             Console.WriteLine($"Записів: {count}.");
+            ShowSummary();
         }
 
         // Заповнює сховище 6 готовими записами без запитань
@@ -362,5 +363,51 @@ namespace PetShop
             Console.WriteLine($"Додано 6 тестових записів. Усього записів: {count}.");
         }
 
+        // Сумарний залишок товарів заданої категорії (нічого не виводить)
+        static int TotalStockByCategory(int[] categoryCodes, int[] stocks, int count, int code)
+        {
+            int sum = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (categoryCodes[i] == code) sum += stocks[i];
+            }
+            return sum;
+        }
+
+        // Скільки товарів мають термін придатності, що спливає протягом days днів
+        static int CountExpiringSoon(int[] expiryDays, int count, int days)
+        {
+            int n = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (expiryDays[i] > 0 && expiryDays[i] <= days) n++;   // 0 — товар без терміну
+            }
+            return n;
+        }
+
+        // Виводить підсумки під таблицею: залишки за категоріями та товари з близьким терміном
+        static void ShowSummary()
+        {
+            if (count == 0) return;                   // порожнє сховище — підсумків немає
+            Console.WriteLine("Залишки за категоріями:");
+            for (int i = 0; i < count; i++)
+            {
+                bool seenBefore = false;              // чи зустрічалась ця категорія раніше
+                for (int j = 0; j < i; j++)
+                {
+                    if (categoryCodes[j] == categoryCodes[i])
+                    {
+                        seenBefore = true;
+                        break;                        // break у циклі for — вихід із циклу
+                    }
+                }
+                if (!seenBefore)
+                {
+                    int total = TotalStockByCategory(categoryCodes, stocks, count, categoryCodes[i]);
+                    Console.WriteLine($"  категорія {categoryCodes[i],2}: {total,5} шт.");
+                }
+            }
+            Console.WriteLine($"Товарів із терміном до 30 днів: {CountExpiringSoon(expiryDays, count, 30)} з {count}.");
+        }
     }
 }
