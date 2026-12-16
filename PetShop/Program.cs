@@ -37,8 +37,8 @@ namespace PetShop
                     case "1": ShowAllProducts(); Pause(); break;
                     case "2": AddProduct(); Pause(); break;
                     case "3": SearchProducts(); Pause(); break;
-                    case "4":
-                    case "5":
+                    case "4": EditProduct(); Pause(); break;
+                    case "5": DeleteProduct(); Pause(); break;
                     case "6":
                     case "7":
                     case "8":
@@ -410,6 +410,23 @@ namespace PetShop
 
         // ---------- Пошук, зміна, видалення, підсумки (лаба 11) ----------
 
+        // Читає відповідь «так/ні», повертає true або false
+        static bool ReadYesNo(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (input != null)
+                {
+                    input = input.Trim().ToLower();
+                    if (input == "так" || input == "т") return true;
+                    if (input == "ні" || input == "н") return false;
+                }
+                Console.WriteLine("Помилка: введіть «так» або «ні».");
+            }
+        }
+
         // Шапка таблиці товарів
         static void PrintProductHeader()
         {
@@ -488,6 +505,133 @@ namespace PetShop
             Console.WriteLine();
             if (kind == 1) SearchByName();
             else SearchByPrice();
+        }
+
+        // Повертає індекс запису з заданим номером або -1, якщо такого немає
+        static int FindIndexById(int id)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] == id) return i;           // знайшли — виходимо одразу
+            }
+            return -1;                                // дійшли до кінця — немає
+        }
+
+        // Зміна текстового поля: порожній Enter лишає поточне значення
+        static string EditText(string prompt, string current)
+        {
+            Console.Write($"{prompt} [{current}]: ");
+            string input = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(input)) return current;
+            return input.Trim();
+        }
+
+        // Зміна цілого поля: порожній Enter або помилка лишають поточне значення
+        static int EditInt(string prompt, int current, int min, int max)
+        {
+            Console.Write($"{prompt} [{current}]: ");
+            string input = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(input)) return current;
+            if (int.TryParse(input, out int value) && value >= min && value <= max) return value;
+            Console.WriteLine($"  Некоректне значення (потрібно {min}–{max}), лишаю {current}.");
+            return current;
+        }
+
+        // Зміна дробового поля (приймає і кому, і крапку)
+        static double EditDouble(string prompt, double current, double min, double max)
+        {
+            Console.Write($"{prompt} [{current}]: ");
+            string input = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(input)) return current;
+            input = input.Trim().Replace(',', '.');
+            if (double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                && value >= min && value <= max) return value;
+            Console.WriteLine($"  Некоректне значення (потрібно {min}–{max}), лишаю {current}.");
+            return current;
+        }
+
+        // Пункт 4: зміна запису за номером. Номер не редагується
+        static void EditProduct()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер товару: ", 1, int.MaxValue);
+            int index = FindIndexById(id);
+            if (index == -1)                          // обов'язкова перевірка перед використанням
+            {
+                Console.WriteLine($"Товару №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine($"Зміна товару №{id}. Порожній Enter — лишити як є.");
+
+            string article = EditText("Артикул", articles[index]);
+            if (article.Length < 3 || article.Length > 12)
+            {
+                Console.WriteLine("  Артикул має містити 3–12 символів, лишаю старий.");
+                article = articles[index];
+            }
+            articles[index] = article.ToUpper();
+            string name = EditText("Назва", names[index]);
+            if (name.Length < 2)
+            {
+                Console.WriteLine("  Назва не коротша за 2 символи, лишаю стару.");
+                name = names[index];
+            }
+            names[index] = name;
+            animals[index] = EditText("Для якої тварини", animals[index]);
+            categoryCodes[index] = EditInt("Код категорії", categoryCodes[index], 1, 99);
+            weights[index] = EditDouble("Вага або об'єм, кг/л", weights[index], 0.01, 1000);
+            prices[index] = EditDouble("Ціна, грн", prices[index], 0.01, 1000000);
+            stocks[index] = EditInt("Залишок, шт.", stocks[index], 0, 100000);
+            expiryDays[index] = EditInt("Термін придатності, днів", expiryDays[index], 0, 3650);
+
+            Console.WriteLine($"Товар №{id} оновлено.");
+        }
+
+        // Пункт 5: видалення товару за номером зі зсувом усіх масивів і підтвердженням
+        static void DeleteProduct()
+        {
+            if (count == 0)                           // перевірка 1: порожнє сховище
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер товару для видалення: ", 1, int.MaxValue);
+            int index = FindIndexById(id);
+            if (index == -1)                          // перевірка 2: немає такого номера
+            {
+                Console.WriteLine($"Товару №{id} немає.");
+                return;
+            }
+
+            if (!ReadYesNo($"Видалити товар №{id} ({names[index]}, {articles[index]})? (так/ні): "))
+            {                                         // перевірка 3: користувач передумав
+                Console.WriteLine("Скасовано.");
+                return;
+            }
+
+            // зсув: усе, що після index, переїжджає на одну позицію вліво — у ВСІХ масивах
+            for (int i = index; i < count - 1; i++)   // до count - 1, бо беремо i + 1
+            {
+                ids[i] = ids[i + 1];
+                articles[i] = articles[i + 1];
+                names[i] = names[i + 1];
+                animals[i] = animals[i + 1];
+                categoryCodes[i] = categoryCodes[i + 1];
+                weights[i] = weights[i + 1];
+                prices[i] = prices[i + 1];
+                stocks[i] = stocks[i + 1];
+                expiryDays[i] = expiryDays[i + 1];
+            }
+            count--;                                  // останній запис тепер поза count
+
+            Console.WriteLine($"Товар №{id} видалено. Лишилося записів: {count}.");
         }
 
     }
