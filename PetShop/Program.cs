@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Text;
 
 namespace PetShop
@@ -29,11 +30,11 @@ namespace PetShop
                         Pause();
                         break;
                     case "2":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowPriceTable();
                         Pause();
                         break;
                     case "3":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowSalesTable();
                         Pause();
                         break;
                     case "0":
@@ -75,6 +76,122 @@ namespace PetShop
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина: залишки за категоріями");
             Console.WriteLine("і товар із близьким терміном придатності.");
+        }
+
+        // Читає дробове число; приймає і кому, і крапку
+        static bool TryReadDouble(string prompt, out double value)
+        {
+            Console.Write(prompt);
+            string text = Console.ReadLine();
+            if (text == null) text = "";
+            text = text.Trim().Replace(',', '.');
+            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        }
+
+        // Табулювання: вартість корму залежно від ваги
+        // ціна за кг фіксована, від 3 кг знижка 5 %, від 5 кг — 10 %
+        static void ShowPriceTable()
+        {
+            const double pricePerKg = 120.0;          // грн за 1 кг корму
+
+            if (!TryReadDouble("Вага від, кг: ", out double from) ||
+                !TryReadDouble("Вага до, кг: ", out double to) ||
+                !TryReadDouble("Крок, кг: ", out double step))
+            {
+                Console.WriteLine("Помилка: потрібно ввести число.");
+                return;
+            }
+            if (from <= 0 || to < from)
+            {
+                Console.WriteLine("Помилка: вага має бути додатною, а «до» — не меншою за «від».");
+                return;
+            }
+            if (step <= 0)
+            {
+                Console.WriteLine("Помилка: крок має бути більшим за нуль, інакше цикл не закінчиться.");
+                return;
+            }
+            if ((to - from) / step + 1 > 50)
+            {
+                Console.WriteLine("Помилка: забагато рядків (більше 50). Збільште крок.");
+                return;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"Ціна корму: {pricePerKg:F2} грн/кг");
+            Console.WriteLine($"{"Вага, кг",10}{"Вартість, грн",16}{"Зі знижкою, грн",18}");
+            Console.WriteLine(new string('-', 44));
+
+            // 1e-9 — запас, щоб через похибку дробових чисел не зникла остання стрічка
+            for (double x = from; x <= to + 1e-9; x += step)
+            {
+                double cost = x * pricePerKg;
+                double discount = 0;
+                if (x >= 5) discount = 0.10;
+                else if (x >= 3) discount = 0.05;
+                double withDiscount = cost * (1 - discount);
+                Console.WriteLine($"{x,10:F2}{cost,16:F2}{withDiscount,18:F2}");
+            }
+        }
+
+        // Таблиця з двома входами: рядки — категорії, стовпці — дні тижня,
+        // у клітинках кількість проданих товарів; праворуч і знизу — підсумки
+        static void ShowSalesTable()
+        {
+            string[] categories = { "Корм", "Ласощі", "Іграшки", "Аксесуари", "Гігієна", "Ветпрепарати" };
+            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+
+            Console.Write($"Скільки категорій показати (1–{categories.Length}): ");
+            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0 || rows > categories.Length)
+            {
+                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {categories.Length}.");
+                return;
+            }
+            Console.Write($"Скільки днів показати (1–{days.Length}): ");
+            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0 || cols > days.Length)
+            {
+                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {days.Length}.");
+                return;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("Продано товарів, шт.");
+
+            // шапка
+            Console.Write($"{"Категорія",-14}");
+            for (int col = 0; col < cols; col++)
+            {
+                Console.Write($"{days[col],6}");
+            }
+            Console.WriteLine($"{"Разом",8}");
+            Console.WriteLine(new string('-', 14 + 6 * cols + 8));
+
+            int[] colTotals = new int[cols];          // підсумки стовпців — зовні, збираються з усіх рядків
+            int grandTotal = 0;
+
+            for (int row = 0; row < rows; row++)
+            {
+                int rowTotal = 0;                     // підсумок рядка — для кожного рядка з нуля
+                Console.Write($"{categories[row],-14}");
+                for (int col = 0; col < cols; col++)
+                {
+                    int sold = (row * 7 + col * 3) % 9 + 2;   // навчальні дані: від 2 до 10 продажів
+                    Console.Write($"{sold,6}");               // Write — клітинки в один рядок
+                    rowTotal += sold;
+                    colTotals[col] += sold;
+                }
+                Console.WriteLine($"{rowTotal,8}");   // WriteLine після внутрішнього циклу — новий рядок
+                grandTotal += rowTotal;
+            }
+
+            // рядок підсумків під таблицею
+            Console.WriteLine(new string('-', 14 + 6 * cols + 8));
+            Console.Write($"{"Разом",-14}");
+            for (int col = 0; col < cols; col++)
+            {
+                Console.Write($"{colTotals[col],6}");
+            }
+            Console.WriteLine($"{grandTotal,8}");     // загальний підсумок у правому нижньому куті
         }
     }
 }
