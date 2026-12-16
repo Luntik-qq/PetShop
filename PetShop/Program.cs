@@ -88,6 +88,7 @@ namespace PetShop
                     case "13": RunSalesTable(); Pause(); break;
                     case "14": ShowTotals(); Pause(); break;
                     case "15": ManageCategories(); Pause(); break;
+                    case "16": ShowCodesChar(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -113,6 +114,7 @@ namespace PetShop
             Console.WriteLine("13 — продажі за категоріями й днями тижня");
             Console.WriteLine("14 — підсумки");
             Console.WriteLine("15 — довідник категорій");
+            Console.WriteLine("16 — дослід: коди символів і байти UTF-8");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -1072,6 +1074,39 @@ namespace PetShop
                 Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
             else
                 Console.WriteLine($"Знайдено: {found}.");
+        }
+        // ---------- Коди символів, користувачі, вхід (лаба 14) ----------
+
+        // Дослід: для рядка виводить кожен символ, його код і скільки байтів він займає в UTF-8
+        static void ShowCodesChar()
+        {
+            Console.Write("Введіть рядок: ");
+            string text = Console.ReadLine();         // без Normalize — пробіли теж досліджуємо
+            if (string.IsNullOrEmpty(text))
+            {
+                Console.WriteLine("Рядок порожній.");
+                return;
+            }
+            Console.WriteLine($"{"Символ",8}{"Код",10}{"Байтів UTF-8",15}");
+            Console.WriteLine(new string('-', 33));
+            int symbols = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                string symbol = text[i].ToString();
+                int code = text[i];                   // char автоматично перетворюється на число — свій код
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length)
+                {
+                    symbol = text.Substring(i, 2);    // емодзі займає ДВА char — беремо обидва
+                    code = char.ConvertToUtf32(text[i], text[i + 1]);
+                    i++;                              // другу половину пропускаємо
+                }
+                int bytes = Encoding.UTF8.GetByteCount(symbol);
+                string shown = symbol == " " ? "пробіл" : symbol;
+                Console.WriteLine($"{shown,8}{code,10}{bytes,15}");
+                symbols++;
+            }
+            Console.WriteLine(new string('-', 33));
+            Console.WriteLine($"Символів: {symbols}, char у рядку: {text.Length}, байтів у UTF-8: {Encoding.UTF8.GetByteCount(text)}");
         }
     }
 }
