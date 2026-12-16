@@ -79,7 +79,7 @@ namespace PetShop
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;    // щоб правильно читалися українські літери
             Console.WriteLine($"Папка з файлами даних: {AppContext.BaseDirectory}");
-            LoadProducts();                           // автоматичне завантаження при запуску
+            LoadAll();                                // автоматичне завантаження при запуску
             CreateFirstAdmin();                       // тільки якщо в users.txt нікого немає
 
             while (true)
@@ -136,8 +136,14 @@ namespace PetShop
                     case "4": EditProduct(); Pause(); break;
                     case "5": DeleteProduct(); Pause(); break;
                     case "6": ShowGrid(); Pause(); break;
-                    case "7": if (CheckAdmin()) SaveProducts(); Pause(); break;
+                    case "7": if (CheckAdmin()) SaveAll(); Pause(); break;
                     case "8":
+                        if (CheckAdmin())
+                        {
+                            LoadAll();
+                        }
+                        Pause();
+                        break;
                     case "9": Console.WriteLine("Цей пункт з'явиться в наступних роботах."); Pause(); break;
                     case "10": SeedProducts(); Pause(); break;
                     case "11": ShowAbout(); Pause(); break;
@@ -1473,5 +1479,119 @@ namespace PetShop
             Console.WriteLine();
         }
 
+        // Довідник категорій у categories.txt: код;назва;активна
+        static bool SaveCategories()
+        {
+            string[] lines = new string[categoryCount];
+            for (int i = 0; i < categoryCount; i++)
+            {
+                lines[i] = categoryIds[i] + ";" + categoryNames[i] + ";" + categoryActive[i];
+            }
+            if (!WriteLinesToFile("categories.txt", lines)) return false;
+            Console.WriteLine($"Збережено категорій: {categoryCount}.");
+            return true;
+        }
+
+        static void LoadCategories()
+        {
+            string[] lines = ReadLinesFromFile("categories.txt");
+            if (lines == null) return;
+
+            categoryCount = 0;
+            int bad = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;
+                if (categoryCount == CategoryCapacity) break;
+                string[] parts = lines[i].Split(Separator);
+                if (parts.Length != 3
+                    || !int.TryParse(parts[0], out int id)
+                    || !bool.TryParse(parts[2], out bool active))
+                {
+                    bad++;
+                    continue;
+                }
+                categoryIds[categoryCount] = id;
+                categoryNames[categoryCount] = parts[1];
+                categoryActive[categoryCount] = active;
+                categoryCount++;
+            }
+            nextCategoryId = 1;
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryIds[i] >= nextCategoryId) nextCategoryId = categoryIds[i] + 1;
+            }
+            Console.Write($"Завантажено категорій: {categoryCount}.");
+            if (bad > 0) Console.Write($" Пропущено битих рядків: {bad}.");
+            Console.WriteLine();
+        }
+
+        // Користувачі в users.txt: код;логін;відбиток;ім'я;роль;активний. Пароля у файлі немає — лише відбиток
+        static bool SaveUsers()
+        {
+            string[] lines = new string[userCount];
+            for (int i = 0; i < userCount; i++)
+            {
+                lines[i] = userIds[i] + ";" + logins[i] + ";" + hashes[i] + ";"
+                    + fullNames[i] + ";" + roles[i] + ";" + userActive[i];
+            }
+            if (!WriteLinesToFile("users.txt", lines)) return false;
+            Console.WriteLine($"Збережено користувачів: {userCount}.");
+            return true;
+        }
+
+        static void LoadUsers()
+        {
+            string[] lines = ReadLinesFromFile("users.txt");
+            if (lines == null) return;
+
+            userCount = 0;
+            int bad = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;
+                if (userCount == UserCapacity) break;
+                string[] parts = lines[i].Split(Separator);
+                if (parts.Length != 6
+                    || !int.TryParse(parts[0], out int id)
+                    || !int.TryParse(parts[2], out int hash)
+                    || !bool.TryParse(parts[5], out bool active))
+                {
+                    bad++;
+                    continue;
+                }
+                userIds[userCount] = id;
+                logins[userCount] = parts[1];
+                hashes[userCount] = hash;
+                fullNames[userCount] = parts[3];
+                roles[userCount] = parts[4];
+                userActive[userCount] = active;
+                userCount++;
+            }
+            nextUserId = 1;
+            for (int i = 0; i < userCount; i++)
+            {
+                if (userIds[i] >= nextUserId) nextUserId = userIds[i] + 1;
+            }
+            Console.Write($"Завантажено користувачів: {userCount}.");
+            if (bad > 0) Console.Write($" Пропущено битих рядків: {bad}.");
+            Console.WriteLine();
+        }
+
+        // Зберегти все одним викликом
+        static void SaveAll()
+        {
+            SaveCategories();
+            SaveProducts();
+            SaveUsers();
+        }
+
+        // Завантажити все. Порядок важливий: спершу довідник, потім товари, які на нього посилаються
+        static void LoadAll()
+        {
+            LoadCategories();
+            LoadProducts();
+            LoadUsers();
+        }
     }
 }
