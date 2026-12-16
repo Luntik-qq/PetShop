@@ -42,7 +42,7 @@ namespace PetShop
         static int currentUser = -1;                            // індекс того, хто увійшов; -1 — ніхто не увійшов
 
         static bool hasChanges = false;                         // чи є незбережені зміни
-        const char Separator = ';';                             // роздільник полів у файлах
+        const char Separator = ',';                             // роздільник полів у CSV — в одному місці
 
         // Назви стовпців зведеної таблиці — для якої тварини
         static string[] animalGroups = { "кішки", "собаки", "птахи", "гризуни", "інші" };
@@ -149,7 +149,7 @@ namespace PetShop
                         }
                         Pause();
                         break;
-                    case "9": Console.WriteLine("Цей пункт з'явиться в наступних роботах."); Pause(); break;
+                    case "9": CsvMenu(); Pause(); break;
                     case "10": SeedProducts(); Pause(); break;
                     case "11": ShowAbout(); Pause(); break;
                     case "12": RunPriceTable(); Pause(); break;
@@ -182,7 +182,7 @@ namespace PetShop
             {
                 Console.WriteLine("7 — зберегти у файл");
                 Console.WriteLine("8 — завантажити з файлу");
-                Console.WriteLine("9 — експорт у CSV");
+                Console.WriteLine("9 — експорт / імпорт CSV");
                 Console.WriteLine("10 — заповнити тестовими записами");
             }
             Console.WriteLine("11 — довідка");
@@ -420,7 +420,7 @@ namespace PetShop
             string name = ReadText("Назва: ");
             while (name.Length > 60 || !LooksLikeTitle(name))
             {
-                Console.WriteLine("Помилка: до 60 символів; літери, цифри, пробіл, дефіс, апостроф; щонайменше 2 літери.");
+                Console.WriteLine("Помилка: до 60 символів; літери, цифри, пробіл, дефіс, апостроф, кома, крапка, лапки; щонайменше 2 літери.");
                 name = ReadText("Назва: ");
             }
             string animal = ReadName("Для якої тварини: ");
@@ -1077,7 +1077,7 @@ namespace PetShop
             return letters >= 2;
         }
 
-        // Назва товару: ще й цифри дозволені («Корм 2в1»); щонайменше 2 літери
+        // Назва товару: ще й цифри, кома, крапка й лапки дозволені («Корм "Мур", 2в1»); щонайменше 2 літери
         static bool LooksLikeTitle(string value)
         {
             int letters = 0;
@@ -1085,7 +1085,7 @@ namespace PetShop
             {
                 char c = value[i];
                 if (char.IsLetter(c)) letters++;
-                else if (!char.IsDigit(c) && c != ' ' && c != '-' && c != '\'') return false;
+                else if (!char.IsDigit(c) && c != ' ' && c != '-' && c != '\'' && c != ',' && c != '.' && c != '"') return false;
             }
             return letters >= 2;
         }
@@ -1451,7 +1451,7 @@ namespace PetShop
                     Console.WriteLine("У файлі більше товарів, ніж уміщає сховище. Решту пропущено.");
                     break;
                 }
-                string[] parts = lines[i].Split(Separator);
+                string[] parts = lines[i].Split(';');
                 if (parts.Length != 9)                // неповний рядок — пропускаємо
                 {
                     bad++;
@@ -1515,7 +1515,7 @@ namespace PetShop
             {
                 if (lines[i].Trim().Length == 0) continue;
                 if (categoryCount == CategoryCapacity) break;
-                string[] parts = lines[i].Split(Separator);
+                string[] parts = lines[i].Split(';');
                 if (parts.Length != 3
                     || !int.TryParse(parts[0], out int id)
                     || !bool.TryParse(parts[2], out bool active))
@@ -1563,7 +1563,7 @@ namespace PetShop
             {
                 if (lines[i].Trim().Length == 0) continue;
                 if (userCount == UserCapacity) break;
-                string[] parts = lines[i].Split(Separator);
+                string[] parts = lines[i].Split(';');
                 if (parts.Length != 6
                     || !int.TryParse(parts[0], out int id)
                     || !int.TryParse(parts[2], out int hash)
@@ -1604,6 +1604,63 @@ namespace PetShop
             LoadProducts();
             LoadUsers();
             hasChanges = false;
+        }
+
+        // ---------- CSV (лаба 16) ----------
+
+        // Готує значення для CSV: якщо в ньому є роздільник, лапки чи перенос — бере в лапки
+        static string Escape(string value)
+        {
+            if (value == null) return "";
+            bool needQuotes = value.Contains(Separator)
+                || value.Contains("\"")
+                || value.Contains("\n");
+            if (!needQuotes) return value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";   // СПЕРШУ подвоюємо лапки, ПОТІМ огортаємо
+        }
+
+        // Експорт усіх товарів у products.csv: заголовок + один рядок на товар
+        static void ExportCsv()
+        {
+            string path = PathTo("products.csv");
+            string[] lines = new string[count + 1];   // +1 — рядок під заголовок
+            lines[0] = string.Join(Separator,
+                "Номер", "Артикул", "Назва", "Тварина", "Категорія", "Вага", "Ціна", "Залишок", "Термін");
+            for (int i = 0; i < count; i++)
+            {
+                lines[i + 1] = string.Join(Separator,
+                    ids[i].ToString(),
+                    Escape(articles[i]),
+                    Escape(names[i]),
+                    Escape(animals[i]),
+                    Escape(CategoryName(categoryCodes[i])),                      // назва категорії, а не код — щоб людині було зрозуміло
+                    weights[i].ToString("0.###", CultureInfo.InvariantCulture),  // з крапкою
+                    prices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    stocks[i].ToString(),
+                    expiryDays[i].ToString());
+            }
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено товарів: {count}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав на запис у цю папку або файл лише для читання.");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося записати: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel — закрийте його і спробуйте ще раз.");
+            }
+        }
+
+        // Пункт 9: підменю CSV
+        static void CsvMenu()
+        {
+            if (!CheckAdmin()) return;
+            ExportCsv();
         }
     }
 }
