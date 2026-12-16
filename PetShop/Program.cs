@@ -21,8 +21,8 @@ namespace PetShop
                 switch (choice)
                 {
                     case "1": ShowAbout(); Pause(); break;
-                    case "2": ShowPriceTable(); Pause(); break;
-                    case "3": ShowSalesTable(); Pause(); break;
+                    case "2": RunPriceTable(); Pause(); break;
+                    case "3": RunSalesTable(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -79,12 +79,23 @@ namespace PetShop
             return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
         }
 
-        // Табулювання: вартість корму залежно від ваги
-        // ціна за кг фіксована, від 3 кг знижка 5 %, від 5 кг — 10 %
-        static void ShowPriceTable()
+        // Знижка залежно від ваги: від 3 кг — 5 %, від 5 кг — 10 %
+        static double GetDiscount(double weight)
         {
-            const double pricePerKg = 120.0;          // грн за 1 кг корму
+            if (weight >= 5) return 0.10;
+            if (weight >= 3) return 0.05;
+            return 0;
+        }
 
+        // Повертає вартість корму з урахуванням знижки (нічого не виводить)
+        static double CalculateCost(double weight, double pricePerKg)
+        {
+            return weight * pricePerKg * (1 - GetDiscount(weight));
+        }
+
+        // Пункт 2: питає межі й крок, потім будує таблицю
+        static void RunPriceTable()
+        {
             if (!TryReadDouble("Вага від, кг: ", out double from) ||
                 !TryReadDouble("Вага до, кг: ", out double to) ||
                 !TryReadDouble("Крок, кг: ", out double step))
@@ -107,8 +118,15 @@ namespace PetShop
                 Console.WriteLine("Помилка: забагато рядків (більше 50). Збільште крок.");
                 return;
             }
-
             Console.WriteLine();
+            ShowPriceTable(from, to, step);
+        }
+
+        // Табулювання: вартість корму від from до to з кроком step
+        static void ShowPriceTable(double from, double to, double step)
+        {
+            const double pricePerKg = 120.0;          // грн за 1 кг корму
+
             Console.WriteLine($"Ціна корму: {pricePerKg:F2} грн/кг");
             Console.WriteLine($"{"Вага, кг",10}{"Вартість, грн",16}{"Зі знижкою, грн",18}");
             Console.WriteLine(new string('-', 44));
@@ -116,18 +134,20 @@ namespace PetShop
             // 1e-9 — запас, щоб через похибку дробових чисел не зникла остання стрічка
             for (double x = from; x <= to + 1e-9; x += step)
             {
-                double cost = x * pricePerKg;
-                double discount = 0;
-                if (x >= 5) discount = 0.10;
-                else if (x >= 3) discount = 0.05;
-                double withDiscount = cost * (1 - discount);
-                Console.WriteLine($"{x,10:F2}{cost,16:F2}{withDiscount,18:F2}");
+                double fullCost = x * pricePerKg;
+                double cost = CalculateCost(x, pricePerKg);         // метод повертає, а виводимо тут
+                Console.WriteLine($"{x,10:F2}{fullCost,16:F2}{cost,18:F2}");
             }
         }
 
-        // Таблиця з двома входами: рядки — категорії, стовпці — дні тижня,
-        // у клітинках кількість проданих товарів; праворуч і знизу — підсумки
-        static void ShowSalesTable()
+        // Навчальні дані: скільки товарів категорії row продано в день col (від 2 до 10)
+        static int GetSold(int row, int col)
+        {
+            return (row * 7 + col * 3) % 9 + 2;
+        }
+
+        // Пункт 3: питає розміри таблиці, потім будує її
+        static void RunSalesTable()
         {
             string[] categories = { "Корм", "Ласощі", "Іграшки", "Аксесуари", "Гігієна", "Ветпрепарати" };
             string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
@@ -144,8 +164,13 @@ namespace PetShop
                 Console.WriteLine($"Помилка: потрібне ціле число від 1 до {days.Length}.");
                 return;
             }
-
             Console.WriteLine();
+            ShowSalesTable(categories, days, rows, cols);
+        }
+
+        // Таблиця з двома входами: рядки — категорії, стовпці — дні тижня; праворуч і знизу — підсумки
+        static void ShowSalesTable(string[] categories, string[] days, int rows, int cols)
+        {
             Console.WriteLine("Продано товарів, шт.");
 
             // шапка
@@ -166,8 +191,8 @@ namespace PetShop
                 Console.Write($"{categories[row],-14}");
                 for (int col = 0; col < cols; col++)
                 {
-                    int sold = (row * 7 + col * 3) % 9 + 2;   // навчальні дані: від 2 до 10 продажів
-                    Console.Write($"{sold,6}");               // Write — клітинки в один рядок
+                    int sold = GetSold(row, col);
+                    Console.Write($"{sold,6}");       // Write — клітинки в один рядок
                     rowTotal += sold;
                     colTotals[col] += sold;
                 }
