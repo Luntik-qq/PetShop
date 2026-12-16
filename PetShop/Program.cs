@@ -41,6 +41,7 @@ namespace PetShop
         static int nextUserId = 1;                              // код для наступного
         static int currentUser = -1;                            // індекс того, хто увійшов; -1 — ніхто не увійшов
 
+        static bool hasChanges = false;                         // чи є незбережені зміни
         const char Separator = ';';                             // роздільник полів у файлах
 
         // Назви стовпців зведеної таблиці — для якої тварини
@@ -90,6 +91,10 @@ namespace PetShop
                 Console.WriteLine($"Вітаємо, {fullNames[currentUser]} ({roles[currentUser]})!");
                 RunMenu();
             }
+            if (hasChanges && ReadYesNo("Є незбережені зміни. Зберегти перед виходом? (так/ні): "))
+            {
+                SaveAll();
+            }
             Console.WriteLine("До побачення.");
         }
 
@@ -138,7 +143,7 @@ namespace PetShop
                     case "6": ShowGrid(); Pause(); break;
                     case "7": if (CheckAdmin()) SaveAll(); Pause(); break;
                     case "8":
-                        if (CheckAdmin())
+                        if (CheckAdmin() && (!hasChanges || ReadYesNo("Є незбережені зміни, вони пропадуть. Продовжити? (так/ні): ")))
                         {
                             LoadAll();
                         }
@@ -447,6 +452,7 @@ namespace PetShop
 
             count++;                                  // тільки ПІСЛЯ присвоєнь
             nextId++;
+            hasChanges = true;
         }
 
         // Виводить усі товари таблицею з вирівняними стовпцями
@@ -728,6 +734,7 @@ namespace PetShop
             stocks[index] = EditInt("Залишок, шт.", stocks[index], 0, 100000);
             expiryDays[index] = EditInt("Термін придатності, днів", expiryDays[index], 0, 3650);
 
+            hasChanges = true;
             Console.WriteLine($"Товар №{id} оновлено.");
         }
 
@@ -769,6 +776,7 @@ namespace PetShop
                 expiryDays[i] = expiryDays[i + 1];
             }
             count--;                                  // останній запис тепер поза count
+            hasChanges = true;
 
             Console.WriteLine($"Товар №{id} видалено. Лишилося записів: {count}.");
         }
@@ -865,6 +873,7 @@ namespace PetShop
             categoryActive[categoryCount] = true;
             categoryCount++;
             nextCategoryId++;
+            hasChanges = true;
         }
 
         // Додавання категорії з перевіркою на унікальність назви
@@ -919,6 +928,7 @@ namespace PetShop
                 return;
             }
             categoryActive[i] = !categoryActive[i];     // ! — перемикає true ↔ false
+            hasChanges = true;
             Console.WriteLine($"Категорія «{categoryNames[i]}» тепер {(categoryActive[i] ? "активна" : "вимкнена")}.");
         }
 
@@ -1222,6 +1232,7 @@ namespace PetShop
             userActive[userCount] = true;
             userCount++;
             nextUserId++;
+            hasChanges = true;
         }
 
         // Якщо користувачів немає — програма сама створює адміністратора, інакше увійти буде неможливо
@@ -1348,6 +1359,7 @@ namespace PetShop
                 return;
             }
             hashes[currentUser] = PasswordHash(newPassword);
+            hasChanges = true;
             Console.WriteLine("Пароль змінено.");
         }
 
@@ -1581,9 +1593,8 @@ namespace PetShop
         // Зберегти все одним викликом
         static void SaveAll()
         {
-            SaveCategories();
-            SaveProducts();
-            SaveUsers();
+            bool ok = SaveCategories() & SaveProducts() & SaveUsers();   // одинарне & — виконуються всі три, навіть якщо один не вдався
+            if (ok) hasChanges = false;               // зміни збережені
         }
 
         // Завантажити все. Порядок важливий: спершу довідник, потім товари, які на нього посилаються
@@ -1592,6 +1603,7 @@ namespace PetShop
             LoadCategories();
             LoadProducts();
             LoadUsers();
+            hasChanges = false;
         }
     }
 }
