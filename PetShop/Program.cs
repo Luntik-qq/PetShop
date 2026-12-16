@@ -47,6 +47,7 @@ namespace PetShop
                     case "11": ShowAbout(); Pause(); break;
                     case "12": RunPriceTable(); Pause(); break;
                     case "13": RunSalesTable(); Pause(); break;
+                    case "14": ShowTotals(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -70,6 +71,7 @@ namespace PetShop
             Console.WriteLine("11 — довідка");
             Console.WriteLine("12 — таблиця вартості корму за вагою");
             Console.WriteLine("13 — продажі за категоріями й днями тижня");
+            Console.WriteLine("14 — підсумки");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -634,5 +636,59 @@ namespace PetShop
             Console.WriteLine($"Товар №{id} видалено. Лишилося записів: {count}.");
         }
 
+        // Рахує всі підсумки за ОДИН прохід масиву. Нічого не виводить — результати через out
+        static void CalcTotals(out int total, out int totalStock, out int expiringSoon,
+                               out double maxPrice, out int maxId,
+                               out double minPrice, out int minId,
+                               out double avgPrice)
+        {
+            total = count;
+            totalStock = 0;
+            expiringSoon = 0;
+            if (count == 0)                           // порожнє сховище: out-параметрам все одно треба значення
+            {
+                maxPrice = 0; maxId = -1;
+                minPrice = 0; minId = -1;
+                avgPrice = 0;
+                return;
+            }
+
+            maxPrice = prices[0]; maxId = ids[0];     // max і min починаємо з ПЕРШОГО елемента, а не з нуля
+            minPrice = prices[0]; minId = ids[0];
+            double sum = 0;
+
+            for (int i = 0; i < count; i++)           // один-єдиний цикл
+            {
+                sum += prices[i];
+                totalStock += stocks[i];
+                if (expiryDays[i] > 0 && expiryDays[i] <= 30) expiringSoon++;
+                if (prices[i] > maxPrice) { maxPrice = prices[i]; maxId = ids[i]; }
+                if (prices[i] < minPrice) { minPrice = prices[i]; minId = ids[i]; }
+            }
+
+            avgPrice = sum / count;                   // count тут точно > 0
+        }
+
+        // Пункт 14: виводить підсумки, отримані з CalcTotals
+        static void ShowTotals()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє — підсумків немає.");
+                return;
+            }
+
+            CalcTotals(out int total, out int totalStock, out int expiringSoon,
+                       out double maxPrice, out int maxId,
+                       out double minPrice, out int minId,
+                       out double avgPrice);
+
+            Console.WriteLine($"Кількість записів:       {total}");
+            Console.WriteLine($"Загальний залишок:       {totalStock} шт.");
+            Console.WriteLine($"Термін до 30 днів:       {expiringSoon} з {total}");
+            Console.WriteLine($"Найдорожчий товар:       №{maxId}, {maxPrice:F2} грн");
+            Console.WriteLine($"Найдешевший товар:       №{minId}, {minPrice:F2} грн");
+            Console.WriteLine($"Середня ціна:            {avgPrice:F2} грн");
+        }
     }
 }
