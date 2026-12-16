@@ -28,6 +28,18 @@ namespace PetShop
         static int categoryCount = 0;                                // скільки позицій у довіднику
         static int nextCategoryId = 1;                               // код для наступної позиції
 
+        // ===== Користувачі: третя сутність, паралельні масиви =====
+        const int UserCapacity = 20;                            // місткість
+        static int[] userIds = new int[UserCapacity];           // код користувача
+        static string[] logins = new string[UserCapacity];      // логін (унікальний, без урахування регістру)
+        static int[] hashes = new int[UserCapacity];            // відбиток пароля — САМ пароль не зберігаємо
+        static string[] fullNames = new string[UserCapacity];   // прізвище та ім'я
+        static string[] roles = new string[UserCapacity];       // "користувач" або "адміністратор"
+        static bool[] userActive = new bool[UserCapacity];      // чи активний
+        static int userCount = 0;                               // скільки користувачів
+        static int nextUserId = 1;                              // код для наступного
+        static int currentUser = -1;                            // індекс того, хто увійшов; -1 — ніхто не увійшов
+
         // Назви стовпців зведеної таблиці — для якої тварини
         static string[] animalGroups = { "кішки", "собаки", "птахи", "гризуни", "інші" };
 
@@ -63,6 +75,46 @@ namespace PetShop
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;    // щоб правильно читалися українські літери
+            CreateFirstAdmin();                       // тільки якщо користувачів немає
+
+            while (true)
+            {
+                currentUser = StartScreen();          // поки не увійшов — меню немає
+                if (currentUser == -1) break;         // обрали «вийти з програми»
+                Console.Clear();
+                Console.WriteLine($"Вітаємо, {fullNames[currentUser]} ({roles[currentUser]})!");
+                RunMenu();
+            }
+            Console.WriteLine("До побачення.");
+        }
+
+        // Стартовий екран: вхід, реєстрація або вихід. Повертає індекс того, хто увійшов, або -1
+        static int StartScreen()
+        {
+            while (true)
+            {
+                Console.WriteLine("=== Зоомагазин: вхід ===");
+                Console.WriteLine("1 — увійти");
+                Console.WriteLine("2 — зареєструватися");
+                Console.WriteLine("0 — вийти з програми");
+                Console.Write("Ваш вибір: ");
+                string choice = Console.ReadLine();
+                Console.WriteLine();
+                if (choice == "1")
+                {
+                    int index = Login();
+                    if (index != -1) return index;
+                    Pause();
+                }
+                else if (choice == "2") { Register(); Pause(); }
+                else if (choice == "0") return -1;
+                else { Console.WriteLine("Немає такого пункту."); Pause(); }
+            }
+        }
+
+        // Головне меню для того, хто увійшов
+        static void RunMenu()
+        {
             bool running = true;                      // поки true — меню крутиться
 
             while (running)
@@ -89,16 +141,19 @@ namespace PetShop
                     case "14": ShowTotals(); Pause(); break;
                     case "15": ManageCategories(); Pause(); break;
                     case "16": ShowCodesChar(); Pause(); break;
-                    case "0": running = false; Console.WriteLine("До побачення."); break;
+                    case "18": ShowHash(); Pause(); break;
+                    case "0": running = false; break;          // вихід з облікового запису — назад на стартовий екран
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
             }
+            currentUser = -1;                         // вийшли з облікового запису
+            Console.Clear();
         }
 
         // Виводить головне меню
         static void ShowMenu()
         {
-            Console.WriteLine("=== Зоомагазин ===");
+            Console.WriteLine($"=== Зоомагазин === ({logins[currentUser]})");
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
             Console.WriteLine("3 — знайти за умовою");
@@ -115,7 +170,8 @@ namespace PetShop
             Console.WriteLine("14 — підсумки");
             Console.WriteLine("15 — довідник категорій");
             Console.WriteLine("16 — дослід: коди символів і байти UTF-8");
-            Console.WriteLine("0 — вихід");
+            Console.WriteLine("18 — дослід: відбиток пароля");
+            Console.WriteLine("0 — вийти з облікового запису");
             Console.Write("Ваш вибір: ");
         }
 
@@ -1075,6 +1131,7 @@ namespace PetShop
             else
                 Console.WriteLine($"Знайдено: {found}.");
         }
+
         // ---------- Коди символів, користувачі, вхід (лаба 14) ----------
 
         // Дослід: для рядка виводить кожен символ, його код і скільки байтів він займає в UTF-8
@@ -1108,5 +1165,130 @@ namespace PetShop
             Console.WriteLine(new string('-', 33));
             Console.WriteLine($"Символів: {symbols}, char у рядку: {text.Length}, байтів у UTF-8: {Encoding.UTF8.GetByteCount(text)}");
         }
+
+        // Відбиток пароля: число, пораховане з кодів символів. Пароль у масивах не зберігається
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];  // множення на 31 — щоб «1234» і «4321» дали різні числа
+            }
+            return hash;
+        }
+
+        // Дослід: показує відбитки введених паролів (порожній Enter — кінець)
+        static void ShowHash()
+        {
+            while (true)
+            {
+                Console.Write("Пароль (порожній Enter — кінець): ");
+                string password = Console.ReadLine();
+                if (string.IsNullOrEmpty(password)) return;
+                Console.WriteLine($"  відбиток: {PasswordHash(password)}");
+            }
+        }
+
+        // Записує користувача в усі масиви. Єдине місце, де заповнюються масиви користувачів
+        static void SaveUser(string login, int hash, string fullName, string role)
+        {
+            userIds[userCount] = nextUserId;
+            logins[userCount] = login;
+            hashes[userCount] = hash;
+            fullNames[userCount] = fullName;
+            roles[userCount] = role;
+            userActive[userCount] = true;
+            userCount++;
+            nextUserId++;
+        }
+
+        // Якщо користувачів немає — програма сама створює адміністратора, інакше увійти буде неможливо
+        static void CreateFirstAdmin()
+        {
+            if (userCount > 0) return;
+            SaveUser("admin", PasswordHash("admin"), "Адміністратор системи", "адміністратор");
+            Console.WriteLine("Створено першого адміністратора: логін admin, пароль admin.");
+            Console.WriteLine();
+        }
+
+        // Читає пароль, не показуючи його: замість літер друкує зірочки
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);      // true — клавішу НЕ показувати на екрані
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);   // прибираємо останній символ
+                        Console.Write("\b \b");                                  // стираємо зірочку з екрана
+                    }
+                    continue;
+                }
+                if (char.IsControl(key.KeyChar) || key.KeyChar == '\0') continue;   // стрілки, Tab, F1… — не символи пароля
+                password += key.KeyChar;
+                Console.Write("*");
+            }
+        }
+
+        // Реєстрація: логін унікальний без урахування регістру, пароль від 4 символів, роль завжди «користувач»
+        static bool Register()
+        {
+            if (userCount == UserCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+            string login = ReadText("Логін (3–20 символів): ");
+            if (login.Length < 3 || login.Length > 20)
+            {
+                Console.WriteLine("Логін має бути від 3 до 20 символів.");
+                return false;
+            }
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].ToLower() == login.ToLower())     // olena і Olena — той самий логін
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    return false;
+                }
+            }
+            string password = ReadPassword("Пароль (від 4 символів): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return false;
+            }
+            string fullName = ReadName("Прізвище та ім'я: ");
+            SaveUser(login, PasswordHash(password), fullName, "користувач");   // роль НЕ питаємо
+            Console.WriteLine($"Користувача {login} створено. Тепер можна увійти.");
+            return true;
+        }
+
+        // Вхід: повертає індекс користувача або -1. Одне повідомлення на обидві помилки
+        static int Login()
+        {
+            string login = ReadText("Логін: ");
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);        // рахуємо відбиток введеного пароля
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].ToLower() == login.ToLower() && hashes[i] == hash && userActive[i])
+                {
+                    return i;
+                }
+            }
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
+        }
+
     }
 }
