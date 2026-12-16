@@ -36,6 +36,8 @@ namespace PetShop
                         Pause();
                         break;
                     case "5": PrintValues(prices, count); Pause(); break;
+                    case "6": ShowStatistics(prices, count); Pause(); break;
+                    case "7": RunExperiment(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -51,6 +53,8 @@ namespace PetShop
             Console.WriteLine("3 — продажі за категоріями й днями тижня");
             Console.WriteLine("4 — додати ціну товару");
             Console.WriteLine("5 — показати всі ціни");
+            Console.WriteLine("6 — статистика цін");
+            Console.WriteLine("7 — дослід: значимий і посилальний тип");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -267,6 +271,85 @@ namespace PetShop
                 Console.WriteLine($"{i + 1,4}{values[i],14:F2}");
             }
             Console.WriteLine($"Записів: {count}.");
+        }
+
+        // Сума й середнє — через два out-параметри
+        static void Statistics(double[] values, int count, out double sum, out double average)
+        {
+            sum = 0;                                  // лічильник підсумку — до циклу
+            for (int i = 0; i < count; i++)
+            {
+                sum += values[i];
+            }
+            average = count > 0 ? sum / count : 0;    // без перевірки порожній набір дав би NaN
+        }
+
+        // Найбільше значення та його індекс — через out; для порожнього набору index = -1
+        static void FindMax(double[] values, int count, out double max, out int index)
+        {
+            if (count == 0)
+            {
+                max = 0;
+                index = -1;                           // -1 означає «нічого не знайдено»
+                return;
+            }
+            max = values[0];
+            index = 0;
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > max)
+                {
+                    max = values[i];
+                    index = i;
+                }
+            }
+        }
+
+        // Пункт 6: виводить статистику, отриману з Statistics і FindMax
+        static void ShowStatistics(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Цін поки немає — статистику рахувати нема з чого.");
+                return;
+            }
+            Statistics(values, count, out double sum, out double average);
+            FindMax(values, count, out double max, out int index);
+            Console.WriteLine($"Кількість цін:   {count}");
+            Console.WriteLine($"Сума:            {sum:F2} грн");
+            Console.WriteLine($"Середня ціна:    {average:F2} грн");
+            Console.WriteLine($"Найдорожчий:     {max:F2} грн (номер {index + 1})");
+        }
+
+        // ---------- Дослід: значимий і посилальний тип ----------
+
+        // Намагається змінити int-параметр без ref — змінюється тільки копія
+        static void TryChangeNumber(int number)
+        {
+            number = 999;
+        }
+
+        // Змінює елемент масиву — масив посилальний, тому зміна видна ззовні
+        static void ChangeFirstElement(double[] values)
+        {
+            values[0] = 999;
+        }
+
+        // Пункт 8: показує значення до й після виклику обох методів (на окремих даних)
+        static void RunExperiment()
+        {
+            int number = 5;
+            double[] demo = { 100, 200, 300 };
+
+            Console.WriteLine("1) int без ref:");
+            Console.WriteLine($"   до виклику:    number = {number}");
+            TryChangeNumber(number);
+            Console.WriteLine($"   після виклику: number = {number}   — не змінилось, метод змінив копію");
+            Console.WriteLine();
+            Console.WriteLine("2) елемент масиву:");
+            Console.WriteLine($"   до виклику:    demo[0] = {demo[0]}");
+            ChangeFirstElement(demo);
+            Console.WriteLine($"   після виклику: demo[0] = {demo[0]}   — змінилось, метод отримав посилання на той самий масив");
         }
     }
 }
