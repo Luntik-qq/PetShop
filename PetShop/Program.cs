@@ -28,6 +28,36 @@ namespace PetShop
         static int categoryCount = 0;                                // скільки позицій у довіднику
         static int nextCategoryId = 1;                               // код для наступної позиції
 
+        // Назви стовпців зведеної таблиці — для якої тварини
+        static string[] animalGroups = { "кішки", "собаки", "птахи", "гризуни", "інші" };
+
+        // Номер стовпця (0..4) для тварини; усе, чого немає в переліку, — «інші»
+        static int AnimalGroupIndex(string animal)
+        {
+            string a = animal.ToLower();
+            for (int j = 0; j < animalGroups.Length - 1; j++)   // останній стовпець «інші» не порівнюємо
+            {
+                if (a == animalGroups[j]) return j;
+            }
+            return animalGroups.Length - 1;
+        }
+
+        // Будує сітку «категорія × тварина»: у комірці кількість товарів або сумарний залишок
+        static double[,] BuildGrid(bool sumStocks)
+        {
+            double[,] grid = new double[categoryCount, animalGroups.Length];   // новий масив уже заповнений нулями
+
+            for (int k = 0; k < count; k++)
+            {
+                int row = CategoryIndex(categoryCodes[k]);   // рядок — індекс категорії в довіднику
+                int col = AnimalGroupIndex(animals[k]);      // стовпець — група тварин
+                if (row >= 0)
+                {
+                    grid[row, col] += sumStocks ? stocks[k] : 1;   // один метод, два режими
+                }
+            }
+            return grid;
+        }
 
         static void Main(string[] args)
         {
@@ -48,7 +78,7 @@ namespace PetShop
                     case "3": SearchProducts(); Pause(); break;
                     case "4": EditProduct(); Pause(); break;
                     case "5": DeleteProduct(); Pause(); break;
-                    case "6":
+                    case "6": ShowGrid(); Pause(); break;
                     case "7":
                     case "8":
                     case "9": Console.WriteLine("Цей пункт з'явиться в наступних роботах."); Pause(); break;
@@ -859,5 +889,60 @@ namespace PetShop
             return categoryIds[i];
         }
 
+        // Пункт 6: зведена таблиця з підсумками по краях і вибором режиму
+        static void ShowGrid()
+        {
+            if (categoryCount == 0) { Console.WriteLine("Довідник категорій порожній."); return; }
+            if (count == 0) { Console.WriteLine("Записів поки немає."); return; }
+
+            Console.WriteLine("1 — кількість товарів");
+            Console.WriteLine("2 — сумарний залишок, шт.");
+            bool sumStocks = ReadInt("Режим таблиці: ", 1, 2) == 2;
+            Console.WriteLine();
+
+            double[,] grid = BuildGrid(sumStocks);
+            int rows = grid.GetLength(0);             // рядків = скільки категорій
+            int cols = grid.GetLength(1);             // стовпців = скільки груп тварин
+            int w = 9;                                // ширина стовпця
+
+            Console.WriteLine(sumStocks ? "Сумарний залишок, шт.: категорія × тварина" : "Кількість товарів: категорія × тварина");
+            Console.Write($"{"Категорія",-14}");
+            for (int j = 0; j < cols; j++) Console.Write(animalGroups[j].PadLeft(w));
+            Console.WriteLine("Разом".PadLeft(w + 2));
+            Console.WriteLine(new string('-', 14 + w * cols + w + 2));
+
+            double[] colTotals = new double[cols];    // підсумки стовпців — зовні, накопичуються через усю таблицю
+            double sumOfRowTotals = 0;                // сума підсумків рядків — для перевірки
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0;                  // підсумок рядка — ВСЕРЕДИНІ зовнішнього циклу
+                Console.Write($"{categoryNames[i],-14}");
+                for (int j = 0; j < cols; j++)
+                {
+                    Console.Write(grid[i, j].ToString("F0").PadLeft(w));
+                    rowTotal += grid[i, j];
+                    colTotals[j] += grid[i, j];
+                }
+                Console.WriteLine(rowTotal.ToString("F0").PadLeft(w + 2));
+                sumOfRowTotals += rowTotal;
+            }
+
+            Console.WriteLine(new string('-', 14 + w * cols + w + 2));
+            Console.Write($"{"Разом",-14}");
+            double sumOfColTotals = 0;
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write(colTotals[j].ToString("F0").PadLeft(w));
+                sumOfColTotals += colTotals[j];
+            }
+            Console.WriteLine(sumOfColTotals.ToString("F0").PadLeft(w + 2));   // загальний підсумок у куті
+
+            // перевірка правильності обходу
+            Console.WriteLine();
+            Console.WriteLine($"Сума підсумків рядків:   {sumOfRowTotals:F0}");
+            Console.WriteLine($"Сума підсумків стовпців: {sumOfColTotals:F0}");
+            Console.WriteLine(Math.Abs(sumOfRowTotals - sumOfColTotals) < 1e-6 ? "Перевірка: суми збіглися ✓" : "Перевірка: суми НЕ збіглися — помилка в обході!");
+        }
     }
 }
