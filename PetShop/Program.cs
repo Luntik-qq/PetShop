@@ -330,19 +330,19 @@ namespace PetShop
                 return;
             }
             // 1) збираємо всі поля в локальні змінні
-            string article = ReadText("Артикул (3–12 символів): ");
-            while (article.Length < 3 || article.Length > 12)
+            string article = ReadText("Артикул (3–12 символів: латинські літери, цифри, дефіс): ");
+            while (!LooksLikeArticle(article))
             {
-                Console.WriteLine("Помилка: артикул має містити від 3 до 12 символів.");
-                article = ReadText("Артикул (3–12 символів): ");
+                Console.WriteLine("Помилка: 3–12 символів, тільки латинські літери, цифри й дефіс.");
+                article = ReadText("Артикул: ");
             }
             string name = ReadText("Назва: ");
-            while (name.Length < 2)
+            while (name.Length > 60 || !LooksLikeTitle(name))
             {
-                Console.WriteLine("Помилка: назва не коротша за 2 символи.");
+                Console.WriteLine("Помилка: до 60 символів; літери, цифри, пробіл, дефіс, апостроф; щонайменше 2 літери.");
                 name = ReadText("Назва: ");
             }
-            string animal = ReadText("Для якої тварини: ");
+            string animal = ReadName("Для якої тварини: ");
             int categoryCode = PickCategory();        // вибір зі списку замість коду наосліп
             double weight = ReadDouble("Вага або об'єм, кг/л: ", 0.01, 1000);
             double price = ReadDouble("Ціна, грн: ", 0.01, 1000000);
@@ -450,7 +450,7 @@ namespace PetShop
                 if (!seenBefore)
                 {
                     int total = TotalStockByCategory(categoryCodes, stocks, count, categoryCodes[i]);
-                    Console.WriteLine($"  {CategoryName(categoryCodes[i]),-14}{total,5} шт.");
+                    Console.WriteLine($"  {FitText(CategoryName(categoryCodes[i]), 13)} {total,5} шт.");
                 }
             }
             Console.WriteLine($"Товарів із терміном до 30 днів: {CountExpiringSoon(expiryDays, count, 30)} з {count}.");
@@ -486,7 +486,7 @@ namespace PetShop
         static void PrintProduct(int i)
         {
             string term = expiryDays[i] == 0 ? "—" : expiryDays[i].ToString();
-            Console.WriteLine($"{ids[i],4} {articles[i],-12}{names[i],-22}{animals[i],-10}{CategoryName(categoryCodes[i]),-14}{weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
+            Console.WriteLine($"{ids[i],4} {articles[i],-12}{FitText(names[i], 21)} {FitText(animals[i], 9)} {FitText(CategoryName(categoryCodes[i]), 13)} {weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
         }
 
         // Пошук за частиною назви: виводить усі збіги таблицею й кількість знайденого
@@ -618,20 +618,26 @@ namespace PetShop
             Console.WriteLine($"Зміна товару №{id}. Порожній Enter — лишити як є.");
 
             string article = EditText("Артикул", articles[index]);
-            if (article.Length < 3 || article.Length > 12)
+            if (!LooksLikeArticle(article))
             {
-                Console.WriteLine("  Артикул має містити 3–12 символів, лишаю старий.");
+                Console.WriteLine("  Некоректний артикул, лишаю старий.");
                 article = articles[index];
             }
             articles[index] = article.ToUpper();
             string name = EditText("Назва", names[index]);
-            if (name.Length < 2)
+            if (name.Length > 60 || !LooksLikeTitle(name))
             {
-                Console.WriteLine("  Назва не коротша за 2 символи, лишаю стару.");
+                Console.WriteLine("  Некоректна назва, лишаю стару.");
                 name = names[index];
             }
             names[index] = name;
-            animals[index] = EditText("Для якої тварини", animals[index]);
+            string animal = EditText("Для якої тварини", animals[index]);
+            if (!LooksLikeName(animal))
+            {
+                Console.WriteLine("  Тільки літери, пробіл, дефіс, апостроф; лишаю як було.");
+                animal = animals[index];
+            }
+            animals[index] = animal;
             if (ActiveCategoryCount() > 0 &&          // якщо всі категорії вимкнені — вибирати нема з чого
                 ReadYesNo($"Змінити категорію [{CategoryName(categoryCodes[index])}]? (так/ні): "))
             {
@@ -788,7 +794,7 @@ namespace PetShop
                 Console.WriteLine("Довідник заповнений.");
                 return;
             }
-            string name = ReadText("Назва категорії: ");
+            string name = ReadName("Назва категорії: ");
             if (FindCategoryByName(name) != -1)
             {
                 Console.WriteLine($"Категорія «{name}» вже є в довіднику.");
@@ -811,7 +817,7 @@ namespace PetShop
             for (int i = 0; i < categoryCount; i++)
             {
                 string state = categoryActive[i] ? "активна" : "вимкнена";
-                Console.WriteLine($"{categoryIds[i],4}  {categoryNames[i],-15}{state,-10}");
+                Console.WriteLine($"{categoryIds[i],4}  {FitText(categoryNames[i], 14)} {state,-10}");
             }
         }
 
@@ -917,7 +923,7 @@ namespace PetShop
             for (int i = 0; i < rows; i++)
             {
                 double rowTotal = 0;                  // підсумок рядка — ВСЕРЕДИНІ зовнішнього циклу
-                Console.Write($"{categoryNames[i],-14}");
+                Console.Write($"{FitText(categoryNames[i], 13)} ");
                 for (int j = 0; j < cols; j++)
                 {
                     Console.Write(grid[i, j].ToString("F0").PadLeft(w));
@@ -957,6 +963,66 @@ namespace PetShop
                 result = result.Replace("  ", " ");   // замінюємо два пробіли на один
             }
             return result;
+        }
+
+        // Підганяє текст під ширину стовпця: довгий обрізає з «…», короткий доповнює пробілами
+        static string FitText(string value, int width)
+        {
+            if (value.Length <= width) return value.PadRight(width);   // короткий — доповнюємо пробілами справа
+            return value.Substring(0, width - 1) + "…";                // довгий — беремо width-1 символів і ставимо «…»
+        }
+
+        // Тварина або категорія: літери, пробіл, дефіс, апостроф; щонайменше 2 літери
+        static bool LooksLikeName(string value)
+        {
+            int letters = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];                    // value[i] — це char, тому лапки одинарні
+                if (char.IsLetter(c)) letters++;
+                else if (c != ' ' && c != '-' && c != '\'') return false;   // цифра або інший символ — не підходить
+            }
+            return letters >= 2;
+        }
+
+        // Назва товару: ще й цифри дозволені («Корм 2в1»); щонайменше 2 літери
+        static bool LooksLikeTitle(string value)
+        {
+            int letters = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsLetter(c)) letters++;
+                else if (!char.IsDigit(c) && c != ' ' && c != '-' && c != '\'') return false;
+            }
+            return letters >= 2;
+        }
+
+        // Артикул: 3–12 символів, тільки латинські літери, цифри й дефіс
+        static bool LooksLikeArticle(string value)
+        {
+            if (value.Length < 3 || value.Length > 12) return false;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = char.ToUpper(value[i]);
+                if (!(c >= 'A' && c <= 'Z') && !char.IsDigit(c) && c != '-') return false;
+            }
+            return true;
+        }
+
+        // Читає тварину або назву категорії, перепитує, поки не буде правильно
+        static string ReadName(string prompt)
+        {
+            while (true)
+            {
+                string value = ReadText(prompt);      // ReadText вже робить Normalize
+                if (value.Length > 30)
+                    Console.WriteLine("Помилка: не більше 30 символів.");
+                else if (!LooksLikeName(value))
+                    Console.WriteLine("Помилка: тільки літери, пробіл, дефіс, апостроф; щонайменше 2 літери.");
+                else
+                    return value;
+            }
         }
 
         // Чи підходить значення під запит: будь-де (IndexOf) або тільки з початку (StartsWith)
