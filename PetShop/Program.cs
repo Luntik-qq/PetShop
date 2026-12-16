@@ -10,6 +10,10 @@ namespace PetShop
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;    // щоб правильно читалися українські літери
+
+            const int Capacity = 100;                 // місткість масиву
+            double[] prices = new double[Capacity];   // ціни товарів — живуть у Main, у методи передаються параметром
+            int count = 0;                            // скільки цін уже введено
             bool running = true;                      // поки true — меню крутиться
 
             while (running)
@@ -23,6 +27,15 @@ namespace PetShop
                     case "1": ShowAbout(); Pause(); break;
                     case "2": RunPriceTable(); Pause(); break;
                     case "3": RunSalesTable(); Pause(); break;
+                    case "4":
+                        // введення збирається тут, у Main, а в метод іде параметром
+                        double price = ReadDouble("Ціна товару, грн: ", 0.01, 100000);
+                        int before = count;
+                        AddValue(prices, ref count, price, Capacity);
+                        Console.WriteLine($"Лічильник у Main: було {before}, стало {count}.");
+                        Pause();
+                        break;
+                    case "5": PrintValues(prices, count); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -36,6 +49,8 @@ namespace PetShop
             Console.WriteLine("1 — довідка");
             Console.WriteLine("2 — таблиця вартості корму за вагою");
             Console.WriteLine("3 — продажі за категоріями й днями тижня");
+            Console.WriteLine("4 — додати ціну товару");
+            Console.WriteLine("5 — показати всі ціни");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -220,6 +235,38 @@ namespace PetShop
                 Console.Write($"{colTotals[col],6}");
             }
             Console.WriteLine($"{grandTotal,8}");     // загальний підсумок у правому нижньому куті
+        }
+
+        // ---------- Робота з масивом цін (лаба 9) ----------
+
+        // Додає значення в кінець масиву; лічильник іде з ref, бо метод його змінює
+        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (count == capacity)
+            {
+                Console.WriteLine("Місця більше немає.");
+                return;
+            }
+            values[count] = newValue;                 // записуємо в першу вільну комірку
+            count++;
+            Console.WriteLine($"Ціну {newValue:F2} грн додано під номером {count}.");
+        }
+
+        // Виводить масив до count таблицею з номерами (нічого не питає з клавіатури)
+        static void PrintValues(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Цін поки немає.");
+                return;
+            }
+            Console.WriteLine($"{"№",4}{"Ціна, грн",14}");
+            Console.WriteLine(new string('-', 18));
+            for (int i = 0; i < count; i++)           // до count, а не до values.Length
+            {
+                Console.WriteLine($"{i + 1,4}{values[i],14:F2}");
+            }
+            Console.WriteLine($"Записів: {count}.");
         }
     }
 }
