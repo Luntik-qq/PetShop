@@ -20,6 +20,15 @@ namespace PetShop
         static int count = 0;                              // скільки записів зайнято
         static int nextId = 1;                             // номер для наступного запису
 
+        // ===== Довідник категорій: друга сутність, теж паралельні масиви =====
+        const int CategoryCapacity = 20;                             // місткість довідника
+        static int[] categoryIds = new int[CategoryCapacity];        // код категорії
+        static string[] categoryNames = new string[CategoryCapacity];// назва категорії (унікальна)
+        static bool[] categoryActive = new bool[CategoryCapacity];   // чи активна (вимкнену не пропонуємо)
+        static int categoryCount = 0;                                // скільки позицій у довіднику
+        static int nextCategoryId = 1;                               // код для наступної позиції
+
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -48,6 +57,7 @@ namespace PetShop
                     case "12": RunPriceTable(); Pause(); break;
                     case "13": RunSalesTable(); Pause(); break;
                     case "14": ShowTotals(); Pause(); break;
+                    case "15": ManageCategories(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -72,6 +82,7 @@ namespace PetShop
             Console.WriteLine("12 — таблиця вартості корму за вагою");
             Console.WriteLine("13 — продажі за категоріями й днями тижня");
             Console.WriteLine("14 — підсумки");
+            Console.WriteLine("15 — довідник категорій");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -689,6 +700,113 @@ namespace PetShop
             Console.WriteLine($"Найдорожчий товар:       №{maxId}, {maxPrice:F2} грн");
             Console.WriteLine($"Найдешевший товар:       №{minId}, {minPrice:F2} грн");
             Console.WriteLine($"Середня ціна:            {avgPrice:F2} грн");
+        }
+
+        // ---------- Довідник категорій (лаба 12) ----------
+
+        // Індекс категорії з кодом id у довіднику або -1
+        static int CategoryIndex(int id)
+        {
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryIds[i] == id) return i;
+            }
+            return -1;
+        }
+
+        // Назва категорії за кодом; якщо коду немає — «(невідома)», а не падіння
+        static string CategoryName(int id)
+        {
+            int i = CategoryIndex(id);
+            return i >= 0 ? categoryNames[i] : "(невідома)";
+        }
+
+        // Індекс категорії за назвою без урахування регістру або -1
+        static int FindCategoryByName(string name)
+        {
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryNames[i].ToLower() == name.ToLower()) return i;
+            }
+            return -1;
+        }
+
+        // Записує нову категорію в довідник. Єдине місце, де заповнюються масиви довідника
+        static void StoreCategory(string name)
+        {
+            categoryIds[categoryCount] = nextCategoryId;
+            categoryNames[categoryCount] = name;
+            categoryActive[categoryCount] = true;
+            categoryCount++;
+            nextCategoryId++;
+        }
+
+        // Додавання категорії з перевіркою на унікальність назви
+        static void AddCategory()
+        {
+            if (categoryCount == CategoryCapacity)
+            {
+                Console.WriteLine("Довідник заповнений.");
+                return;
+            }
+            string name = ReadText("Назва категорії: ");
+            if (FindCategoryByName(name) != -1)
+            {
+                Console.WriteLine($"Категорія «{name}» вже є в довіднику.");
+                return;
+            }
+            StoreCategory(name);
+            Console.WriteLine($"Додано категорію №{categoryIds[categoryCount - 1]} «{name}».");
+        }
+
+        // Перегляд усіх позицій довідника з позначкою активності
+        static void ShowCategories()
+        {
+            if (categoryCount == 0)
+            {
+                Console.WriteLine("Довідник категорій порожній.");
+                return;
+            }
+            Console.WriteLine($"{"Код",4}  {"Категорія",-15}{"Стан",-10}");
+            Console.WriteLine(new string('-', 31));
+            for (int i = 0; i < categoryCount; i++)
+            {
+                string state = categoryActive[i] ? "активна" : "вимкнена";
+                Console.WriteLine($"{categoryIds[i],4}  {categoryNames[i],-15}{state,-10}");
+            }
+        }
+
+        // Вимкнення/увімкнення категорії. Позицію НЕ видаляємо, щоб старі товари не втратили назву
+        static void ToggleCategory()
+        {
+            if (categoryCount == 0)
+            {
+                Console.WriteLine("Довідник категорій порожній.");
+                return;
+            }
+            ShowCategories();
+            int id = ReadInt("Код категорії: ", 1, int.MaxValue);
+            int i = CategoryIndex(id);
+            if (i == -1)
+            {
+                Console.WriteLine($"Категорії з кодом {id} немає.");
+                return;
+            }
+            categoryActive[i] = !categoryActive[i];     // ! — перемикає true ↔ false
+            Console.WriteLine($"Категорія «{categoryNames[i]}» тепер {(categoryActive[i] ? "активна" : "вимкнена")}.");
+        }
+
+        // Пункт 15: підменю довідника
+        static void ManageCategories()
+        {
+            Console.WriteLine("1 — показати довідник");
+            Console.WriteLine("2 — додати категорію");
+            Console.WriteLine("3 — вимкнути / увімкнути категорію");
+            int action = ReadInt("Дія: ", 1, 3);
+            Console.WriteLine();
+            if (action == 1) ShowCategories();
+            else if (action == 2) AddCategory();
+            else ToggleCategory();
         }
     }
 }
