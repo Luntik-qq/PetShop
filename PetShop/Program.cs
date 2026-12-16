@@ -35,7 +35,7 @@ namespace PetShop
                 switch (choice)
                 {
                     case "1": ShowAllProducts(); Pause(); break;
-                    case "2":
+                    case "2": AddProduct(); Pause(); break;
                     case "3":
                     case "4":
                     case "5":
@@ -272,6 +272,40 @@ namespace PetShop
         }
 
         // ---------- Товари (лаба 10) ----------
+
+        // Додає новий товар: збирає поля з перевіркою, номер призначає програма
+        static void AddProduct()
+        {
+            if (count == Capacity)                    // перевірка ДО введення
+            {
+                Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
+                return;
+            }
+            // 1) збираємо всі поля в локальні змінні
+            string article = ReadText("Артикул (3–12 символів): ");
+            while (article.Length < 3 || article.Length > 12)
+            {
+                Console.WriteLine("Помилка: артикул має містити від 3 до 12 символів.");
+                article = ReadText("Артикул (3–12 символів): ");
+            }
+            string name = ReadText("Назва: ");
+            while (name.Length < 2)
+            {
+                Console.WriteLine("Помилка: назва не коротша за 2 символи.");
+                name = ReadText("Назва: ");
+            }
+            string animal = ReadText("Для якої тварини: ");
+            int categoryCode = ReadInt("Код категорії (1–99): ", 1, 99);
+            double weight = ReadDouble("Вага або об'єм, кг/л: ", 0.01, 1000);
+            double price = ReadDouble("Ціна, грн: ", 0.01, 1000000);
+            int stock = ReadInt("Залишок, шт. (0–100000): ", 0, 100000);
+            int expiry = ReadInt("Термін придатності, днів (0 — без терміну): ", 0, 3650);
+
+            // 2) записуємо в масиви
+            StoreProduct(article, name, animal, categoryCode, weight, price, stock, expiry);
+
+            Console.WriteLine($"Додано товар №{ids[count - 1]}.");   // count уже збільшили, тому -1
+        }
 
         // Записує один товар у всі масиви під індексом count. Єдине місце, де заповнюються масиви
         static void StoreProduct(string article, string name, string animal, int categoryCode,
