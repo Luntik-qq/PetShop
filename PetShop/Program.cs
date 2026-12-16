@@ -12,7 +12,7 @@ namespace PetShop
         static string[] articles = new string[Capacity];   // артикул (літери й цифри)
         static string[] names = new string[Capacity];      // назва товару
         static string[] animals = new string[Capacity];    // для якої тварини
-        static int[] categoryCodes = new int[Capacity];    // код категорії з довідника (довідник — у ЛР12)
+        static int[] categoryCodes = new int[Capacity];    // код категорії з довідника (не назва!)
         static double[] weights = new double[Capacity];    // вага або об'єм, кг / л
         static double[] prices = new double[Capacity];     // ціна, грн
         static int[] stocks = new int[Capacity];           // залишок на складі, шт.
@@ -294,6 +294,11 @@ namespace PetShop
                 Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
                 return;
             }
+            if (ActiveCategoryCount() == 0)
+            {
+                Console.WriteLine("У довіднику немає активних категорій. Спершу додайте категорію (пункт 15).");
+                return;
+            }
             // 1) збираємо всі поля в локальні змінні
             string article = ReadText("Артикул (3–12 символів): ");
             while (article.Length < 3 || article.Length > 12)
@@ -308,7 +313,7 @@ namespace PetShop
                 name = ReadText("Назва: ");
             }
             string animal = ReadText("Для якої тварини: ");
-            int categoryCode = ReadInt("Код категорії (1–99): ", 1, 99);
+            int categoryCode = PickCategory();        // вибір зі списку замість коду наосліп
             double weight = ReadDouble("Вага або об'єм, кг/л: ", 0.01, 1000);
             double price = ReadDouble("Ціна, грн: ", 0.01, 1000000);
             int stock = ReadInt("Залишок, шт. (0–100000): ", 0, 100000);
@@ -351,7 +356,7 @@ namespace PetShop
             {
                 PrintProductRow(i);
             }
-            Console.WriteLine(new string('-', 90));
+            Console.WriteLine(new string('-', 99));
             Console.WriteLine($"Записів: {count}.");
             ShowSummary();
         }
@@ -364,12 +369,12 @@ namespace PetShop
                 Console.WriteLine("Недостатньо місця для тестових записів.");
                 return;
             }
-            StoreProduct("RC-1001", "Корм Royal Canin", "кішки", 1, 2.0, 780, 14, 240);
-            StoreProduct("PD-2040", "Корм Pedigree", "собаки", 1, 10.0, 1450, 6, 25);
-            StoreProduct("DR-0310", "Ласощі Dreamies", "кішки", 2, 0.06, 45, 40, 12);
-            StoreProduct("TY-5500", "М'ячик гумовий", "собаки", 3, 0.15, 120, 25, 0);
-            StoreProduct("VT-7015", "Вітаміни для птахів", "птахи", 6, 0.05, 95, 8, 90);
-            StoreProduct("SH-3302", "Шампунь для собак", "собаки", 5, 0.25, 210, 11, 400);
+            StoreProduct("RC-1001", "Корм Royal Canin", "кішки", SeedCategoryId("Корм"), 2.0, 780, 14, 240);
+            StoreProduct("PD-2040", "Корм Pedigree", "собаки", SeedCategoryId("Корм"), 10.0, 1450, 6, 25);
+            StoreProduct("DR-0310", "Ласощі Dreamies", "кішки", SeedCategoryId("Ласощі"), 0.06, 45, 40, 12);
+            StoreProduct("TY-5500", "М'ячик гумовий", "собаки", SeedCategoryId("Іграшки"), 0.15, 120, 25, 0);
+            StoreProduct("VT-7015", "Вітаміни для птахів", "птахи", SeedCategoryId("Ветпрепарати"), 0.05, 95, 8, 90);
+            StoreProduct("SH-3302", "Шампунь для собак", "собаки", SeedCategoryId("Гігієна"), 0.25, 210, 11, 400);
 
             Console.WriteLine($"Додано 6 тестових записів. Усього записів: {count}.");
         }
@@ -415,7 +420,7 @@ namespace PetShop
                 if (!seenBefore)
                 {
                     int total = TotalStockByCategory(categoryCodes, stocks, count, categoryCodes[i]);
-                    Console.WriteLine($"  категорія {categoryCodes[i],2}: {total,5} шт.");
+                    Console.WriteLine($"  {CategoryName(categoryCodes[i]),-14}{total,5} шт.");
                 }
             }
             Console.WriteLine($"Товарів із терміном до 30 днів: {CountExpiringSoon(expiryDays, count, 30)} з {count}.");
@@ -443,15 +448,15 @@ namespace PetShop
         // Шапка таблиці товарів
         static void PrintProductHeader()
         {
-            Console.WriteLine($"{"№",4} {"Артикул",-12}{"Назва",-22}{"Тварина",-10}{"Кат.",5}{"Вага",8}{"Ціна, грн",11}{"Залишок",9}{"Термін",8}");
-            Console.WriteLine(new string('-', 90));
+            Console.WriteLine($"{"№",4} {"Артикул",-12}{"Назва",-22}{"Тварина",-10}{"Категорія",-14}{"Вага",8}{"Ціна, грн",11}{"Залишок",9}{"Термін",8}");
+            Console.WriteLine(new string('-', 99));
         }
 
         // Один рядок таблиці — товар з індексом i
         static void PrintProductRow(int i)
         {
             string term = expiryDays[i] == 0 ? "—" : expiryDays[i].ToString();
-            Console.WriteLine($"{ids[i],4} {articles[i],-12}{names[i],-22}{animals[i],-10}{categoryCodes[i],5}{weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
+            Console.WriteLine($"{ids[i],4} {articles[i],-12}{names[i],-22}{animals[i],-10}{CategoryName(categoryCodes[i]),-14}{weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
         }
 
         // Пошук за частиною назви: виводить усі збіги таблицею й кількість знайденого
@@ -597,7 +602,11 @@ namespace PetShop
             }
             names[index] = name;
             animals[index] = EditText("Для якої тварини", animals[index]);
-            categoryCodes[index] = EditInt("Код категорії", categoryCodes[index], 1, 99);
+            if (ActiveCategoryCount() > 0 &&          // якщо всі категорії вимкнені — вибирати нема з чого
+                ReadYesNo($"Змінити категорію [{CategoryName(categoryCodes[index])}]? (так/ні): "))
+            {
+                categoryCodes[index] = PickCategory();
+            }
             weights[index] = EditDouble("Вага або об'єм, кг/л", weights[index], 0.01, 1000);
             prices[index] = EditDouble("Ціна, грн", prices[index], 0.01, 1000000);
             stocks[index] = EditInt("Залишок, шт.", stocks[index], 0, 100000);
@@ -808,5 +817,47 @@ namespace PetShop
             else if (action == 2) AddCategory();
             else ToggleCategory();
         }
+
+        // Скільки активних категорій у довіднику
+        static int ActiveCategoryCount()
+        {
+            int n = 0;
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryActive[i]) n++;
+            }
+            return n;
+        }
+
+        // Показує активні категорії й повертає код обраної. Вимкнені не пропонуються
+        static int PickCategory()
+        {
+            Console.WriteLine("Доступні категорії:");
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryActive[i]) Console.WriteLine($"  {categoryIds[i],3} — {categoryNames[i]}");
+            }
+            while (true)
+            {
+                int id = ReadInt("Код категорії зі списку: ", 1, int.MaxValue);
+                int i = CategoryIndex(id);
+                if (i == -1) Console.WriteLine("Помилка: такої категорії немає в довіднику.");
+                else if (!categoryActive[i]) Console.WriteLine($"Помилка: категорія «{categoryNames[i]}» вимкнена.");
+                else return id;
+            }
+        }
+
+        // Код категорії за назвою; якщо такої немає — додає в довідник (для тестових записів)
+        static int SeedCategoryId(string name)
+        {
+            int i = FindCategoryByName(name);
+            if (i == -1)
+            {
+                StoreCategory(name);
+                i = categoryCount - 1;
+            }
+            return categoryIds[i];
+        }
+
     }
 }
