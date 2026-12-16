@@ -37,7 +37,13 @@ namespace PetShop
                         break;
                     case "5": PrintValues(prices, count); Pause(); break;
                     case "6": ShowStatistics(prices, count); Pause(); break;
-                    case "7": RunExperiment(); Pause(); break;
+                    case "7":
+                        PrintValues(prices, count);
+                        int number = ReadInt("Номер ціни для видалення: ", 1, Capacity);
+                        RemoveAt(prices, ref count, number - 1);   // номер для людини з 1, індекс з 0
+                        Pause();
+                        break;
+                    case "8": RunExperiment(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default: Console.WriteLine("Немає такого пункту. Спробуйте ще раз."); Pause(); break;
                 }
@@ -54,7 +60,8 @@ namespace PetShop
             Console.WriteLine("4 — додати ціну товару");
             Console.WriteLine("5 — показати всі ціни");
             Console.WriteLine("6 — статистика цін");
-            Console.WriteLine("7 — дослід: значимий і посилальний тип");
+            Console.WriteLine("7 — видалити ціну за номером");
+            Console.WriteLine("8 — дослід: значимий і посилальний тип");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -319,6 +326,24 @@ namespace PetShop
             Console.WriteLine($"Сума:            {sum:F2} грн");
             Console.WriteLine($"Середня ціна:    {average:F2} грн");
             Console.WriteLine($"Найдорожчий:     {max:F2} грн (номер {index + 1})");
+        }
+
+        // Видаляє елемент з індексом index, зсуваючи решту вліво, і зменшує лічильник
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+            {
+                Console.WriteLine("Немає ціни з таким номером. Нічого не змінено.");
+                return;
+            }
+            double removed = values[index];
+            for (int i = index; i < count - 1; i++)   // кожен наступний стає на місце попереднього
+            {
+                values[i] = values[i + 1];
+            }
+            count--;
+            values[count] = 0;                        // звільнене місце в кінці обнуляємо
+            Console.WriteLine($"Ціну {removed:F2} грн видалено. Залишилось записів: {count}.");
         }
 
         // ---------- Дослід: значимий і посилальний тип ----------
