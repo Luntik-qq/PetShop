@@ -299,16 +299,16 @@ namespace PetShop
             Console.WriteLine($"{grandTotal,8}");     // загальний підсумок у правому нижньому куті
         }
 
-        // Читає непорожній текст, перепитує при порожньому введенні
+        // Читає непорожній текст, перепитує при порожньому введенні; результат уже нормалізований
         static string ReadText(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(input))
+                string input = Normalize(Console.ReadLine());
+                if (input.Length > 0)
                 {
-                    return input.Trim();              // Trim прибирає пробіли по краях
+                    return input;
                 }
                 Console.WriteLine("Помилка: значення не може бути порожнім.");
             }
@@ -381,10 +381,10 @@ namespace PetShop
                 Console.WriteLine("Записів поки немає.");
                 return;
             }
-            PrintProductHeader();
+            ShowTableTop();
             for (int i = 0; i < count; i++)           // до count, а не до Capacity
             {
-                PrintProductRow(i);
+                PrintProduct(i);
             }
             Console.WriteLine(new string('-', 99));
             Console.WriteLine($"Записів: {count}.");
@@ -476,14 +476,14 @@ namespace PetShop
         }
 
         // Шапка таблиці товарів
-        static void PrintProductHeader()
+        static void ShowTableTop()
         {
             Console.WriteLine($"{"№",4} {"Артикул",-12}{"Назва",-22}{"Тварина",-10}{"Категорія",-14}{"Вага",8}{"Ціна, грн",11}{"Залишок",9}{"Термін",8}");
             Console.WriteLine(new string('-', 99));
         }
 
         // Один рядок таблиці — товар з індексом i
-        static void PrintProductRow(int i)
+        static void PrintProduct(int i)
         {
             string term = expiryDays[i] == 0 ? "—" : expiryDays[i].ToString();
             Console.WriteLine($"{ids[i],4} {articles[i],-12}{names[i],-22}{animals[i],-10}{CategoryName(categoryCodes[i]),-14}{weights[i],8:F2}{prices[i],11:F2}{stocks[i],9}{term,8}");
@@ -492,15 +492,15 @@ namespace PetShop
         // Пошук за частиною назви: виводить усі збіги таблицею й кількість знайденого
         static void SearchByName()
         {
-            string query = ReadText("Частина назви: ");
+            string query = ReadText("Частина назви: ");   // ReadText уже прибрав зайві пробіли
             int found = 0;                            // лічильник збігів — до циклу
 
             for (int i = 0; i < count; i++)
             {
-                if (names[i].Contains(query))
+                if (HasText(names[i], query, false))  // без урахування регістру
                 {
-                    if (found == 0) PrintProductHeader();   // шапку друкуємо тільки при першому збігу
-                    PrintProductRow(i);
+                    if (found == 0) ShowTableTop();   // шапку друкуємо тільки при першому збігу
+                    PrintProduct(i);
                     found++;
                 }
             }
@@ -527,8 +527,8 @@ namespace PetShop
             {
                 if (prices[i] >= from && prices[i] <= to)
                 {
-                    if (found == 0) PrintProductHeader();
-                    PrintProductRow(i);
+                    if (found == 0) ShowTableTop();
+                    PrintProduct(i);
                     found++;
                 }
             }
@@ -569,9 +569,9 @@ namespace PetShop
         static string EditText(string prompt, string current)
         {
             Console.Write($"{prompt} [{current}]: ");
-            string input = Console.ReadLine();
-            if (string.IsNullOrWhiteSpace(input)) return current;
-            return input.Trim();
+            string input = Normalize(Console.ReadLine());
+            if (input.Length == 0) return current;
+            return input;
         }
 
         // Зміна цілого поля: порожній Enter або помилка лишають поточне значення
@@ -944,5 +944,27 @@ namespace PetShop
             Console.WriteLine($"Сума підсумків стовпців: {sumOfColTotals:F0}");
             Console.WriteLine(Math.Abs(sumOfRowTotals - sumOfColTotals) < 1e-6 ? "Перевірка: суми збіглися ✓" : "Перевірка: суми НЕ збіглися — помилка в обході!");
         }
+
+        // ---------- Обробка рядків (лаба 13) ----------
+
+        // Приводить текст до ладу: прибирає пробіли по краях і стискає подвійні пробіли всередині
+        static string Normalize(string input)
+        {
+            if (input == null) return "";             // ReadLine може повернути null
+            string result = input.Trim();             // результат ОБОВ'ЯЗКОВО присвоюємо — рядок не змінюється сам
+            while (result.Contains("  "))             // поки є два пробіли підряд
+            {
+                result = result.Replace("  ", " ");   // замінюємо два пробіли на один
+            }
+            return result;
+        }
+
+        // Чи підходить значення під запит: будь-де (IndexOf) або тільки з початку (StartsWith)
+        static bool HasText(string value, string query, bool fromStart)
+        {
+            if (fromStart) return value.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            return value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
     }
 }
