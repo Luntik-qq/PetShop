@@ -140,7 +140,7 @@ namespace PetShop
                     case "3": SearchProducts(); Pause(); break;
                     case "4": EditProduct(); Pause(); break;
                     case "5": DeleteProduct(); Pause(); break;
-                    case "6": ShowGrid(); Pause(); break;
+                    case "6": ShowTableCategory(); Pause(); break;
                     case "7": if (CheckAdmin()) SaveAll(); Pause(); break;
                     case "8":
                         if (CheckAdmin() && (!hasChanges || ReadYesNo("Є незбережені зміни, вони пропадуть. Продовжити? (так/ні): ")))
@@ -150,7 +150,7 @@ namespace PetShop
                         Pause();
                         break;
                     case "9": CsvMenu(); Pause(); break;
-                    case "10": SeedProducts(); Pause(); break;
+                    case "10": TESTProducts(); Pause(); break;
                     case "11": ShowAbout(); Pause(); break;
                     case "12": RunPriceTable(); Pause(); break;
                     case "13": RunSalesTable(); Pause(); break;
@@ -272,7 +272,7 @@ namespace PetShop
         }
 
         // Знижка залежно від ваги: від 3 кг — 5 %, від 5 кг — 10 %
-        static double GetDiscount(double weight)
+        static double GetDiscount(double weight)//отримати знижку
         {
             if (weight >= 5) return 0.10;
             if (weight >= 3) return 0.05;
@@ -280,13 +280,13 @@ namespace PetShop
         }
 
         // Повертає вартість корму з урахуванням знижки (нічого не виводить)
-        static double CalculateCost(double weight, double pricePerKg)
+        static double CalculateCost(double weight, double pricePerKg)//обчислити вартість
         {
             return weight * pricePerKg * (1 - GetDiscount(weight));
         }
 
         // Пункт 2: питає межі й крок, потім будує таблицю
-        static void RunPriceTable()
+        static void RunPriceTable()//запустити таблицю цін
         {
             double from = ReadDouble("Вага від, кг: ", 0.1, 50);
             double to = ReadDouble("Вага до, кг: ", from, 50);    // «до» не може бути меншим за «від»
@@ -320,13 +320,13 @@ namespace PetShop
         }
 
         // Навчальні дані: скільки товарів категорії row продано в день col (від 2 до 10)
-        static int GetSold(int row, int col)
+        static int GetSold(int row, int col)//отримати продане
         {
             return (row * 7 + col * 3) % 9 + 2;
         }
 
         // Пункт 3: питає розміри таблиці, потім будує її
-        static void RunSalesTable()
+        static void RunSalesTable()//запустити таблицю продажів
         {
             string[] categories = { "Корм", "Ласощі", "Іграшки", "Аксесуари", "Гігієна", "Ветпрепарати" };
             string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
@@ -338,7 +338,7 @@ namespace PetShop
         }
 
         // Таблиця з двома входами: рядки — категорії, стовпці — дні тижня; праворуч і знизу — підсумки
-        static void ShowSalesTable(string[] categories, string[] days, int rows, int cols)
+        static void ShowSalesTable(string[] categories, string[] days, int rows, int cols)//показати таблицю продажів
         {
             Console.WriteLine("Продано товарів, шт.");
 
@@ -397,7 +397,7 @@ namespace PetShop
         // ---------- Товари (лаба 10) ----------
 
         // Додає новий товар: збирає поля з перевіркою, номер призначає програма
-        static void AddProduct()
+        static void AddProduct()//додає новий товар
         {
             if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             if (count == Capacity)                    // перевірка ДО введення
@@ -434,13 +434,13 @@ namespace PetShop
             int expiry = ReadInt("Термін придатності, днів (0 — без терміну): ", 0, 3650);
 
             // 2) записуємо в масиви
-            StoreProduct(article, name, animal, categoryCode, weight, price, stock, expiry);
+            SaveProducts(article, name, animal, categoryCode, weight, price, stock, expiry);
 
             Console.WriteLine($"Додано товар №{ids[count - 1]}.");   // count уже збільшили, тому -1
         }
 
         // Записує один товар у всі масиви під індексом count. Єдине місце, де заповнюються масиви
-        static void StoreProduct(string article, string name, string animal, int categoryCode,
+        static void SaveProducts(string article, string name, string animal, int categoryCode,
                                  double weight, double price, int stock, int expiry)
         {
             ids[count] = nextId;
@@ -477,7 +477,7 @@ namespace PetShop
         }
 
         // Заповнює сховище 6 готовими записами без запитань
-        static void SeedProducts()
+        static void TESTProducts()//заповнює тестовими записами
         {
             if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             if (count + 6 > Capacity)
@@ -485,18 +485,18 @@ namespace PetShop
                 Console.WriteLine("Недостатньо місця для тестових записів.");
                 return;
             }
-            StoreProduct("RC-1001", "Корм Royal Canin", "кішки", SeedCategoryId("Корм"), 2.0, 780, 14, 240);
-            StoreProduct("PD-2040", "Корм Pedigree", "собаки", SeedCategoryId("Корм"), 10.0, 1450, 6, 25);
-            StoreProduct("DR-0310", "Ласощі Dreamies", "кішки", SeedCategoryId("Ласощі"), 0.06, 45, 40, 12);
-            StoreProduct("TY-5500", "М'ячик гумовий", "собаки", SeedCategoryId("Іграшки"), 0.15, 120, 25, 0);
-            StoreProduct("VT-7015", "Вітаміни для птахів", "птахи", SeedCategoryId("Ветпрепарати"), 0.05, 95, 8, 90);
-            StoreProduct("SH-3302", "Шампунь для собак", "собаки", SeedCategoryId("Гігієна"), 0.25, 210, 11, 400);
+            SaveProducts("RC-1001", "Корм Royal Canin", "кішки", FindOrAddCategory("Корм"), 2.0, 780, 14, 240);
+            SaveProducts("PD-2040", "Корм Pedigree", "собаки", FindOrAddCategory("Корм"), 10.0, 1450, 6, 25);
+            SaveProducts("DR-0310", "Ласощі Dreamies", "кішки", FindOrAddCategory("Ласощі"), 0.06, 45, 40, 12);
+            SaveProducts("TY-5500", "М'ячик гумовий", "собаки", FindOrAddCategory("Іграшки"), 0.15, 120, 25, 0);
+            SaveProducts("VT-7015", "Вітаміни для птахів", "птахи", FindOrAddCategory("Ветпрепарати"), 0.05, 95, 8, 90);
+            SaveProducts("SH-3302", "Шампунь для собак", "собаки", FindOrAddCategory("Гігієна"), 0.25, 210, 11, 400);
 
             Console.WriteLine($"Додано 6 тестових записів. Усього записів: {count}.");
         }
 
         // Сумарний залишок товарів заданої категорії (нічого не виводить)
-        static int TotalStockByCategory(int[] categoryCodes, int[] stocks, int count, int code)
+        static int TotalStockByCategory(int[] categoryCodes, int[] stocks, int count, int code)//загальний залишок за категорією
         {
             int sum = 0;
             for (int i = 0; i < count; i++)
@@ -507,7 +507,7 @@ namespace PetShop
         }
 
         // Скільки товарів мають термін придатності, що спливає протягом days днів
-        static int CountExpiringSoon(int[] expiryDays, int count, int days)
+        static int CountShortTerm(int[] expiryDays, int count, int days)//порахувати з коротким терміном
         {
             int n = 0;
             for (int i = 0; i < count; i++)
@@ -518,7 +518,7 @@ namespace PetShop
         }
 
         // Виводить підсумки під таблицею: залишки за категоріями та товари з близьким терміном
-        static void ShowSummary()
+        static void ShowSummary()//показати підсумки
         {
             if (count == 0) return;                   // порожнє сховище — підсумків немає
             Console.WriteLine("Залишки за категоріями:");
@@ -539,7 +539,7 @@ namespace PetShop
                     Console.WriteLine($"  {FitText(CategoryName(categoryCodes[i]), 13)} {total,5} шт.");
                 }
             }
-            Console.WriteLine($"Товарів із терміном до 30 днів: {CountExpiringSoon(expiryDays, count, 30)} з {count}.");
+            Console.WriteLine($"Товарів із терміном до 30 днів: {CountShortTerm(expiryDays, count, 30)} з {count}.");
         }
 
         // ---------- Пошук, зміна, видалення, підсумки (лаба 11) ----------
@@ -664,7 +664,7 @@ namespace PetShop
         }
 
         // Зміна текстового поля: порожній Enter лишає поточне значення
-        static string EditText(string prompt, string current)
+        static string EditText(string prompt, string current)//редагувати текст(якщо артикул некоректний, лишається старий)
         {
             Console.Write($"{prompt} [{current}]: ");
             string input = Normalize(Console.ReadLine());
@@ -673,7 +673,7 @@ namespace PetShop
         }
 
         // Зміна цілого поля: порожній Enter або помилка лишають поточне значення
-        static int EditInt(string prompt, int current, int min, int max)
+        static int EditInt(string prompt, int current, int min, int max)//змінити ціле число
         {
             Console.Write($"{prompt} [{current}]: ");
             string input = Console.ReadLine();
@@ -684,7 +684,7 @@ namespace PetShop
         }
 
         // Зміна дробового поля (приймає і кому, і крапку)
-        static double EditDouble(string prompt, double current, double min, double max)
+        static double EditDouble(string prompt, double current, double min, double max)//змінити дробове число
         {
             Console.Write($"{prompt} [{current}]: ");
             string input = Console.ReadLine();
@@ -697,7 +697,7 @@ namespace PetShop
         }
 
         // Пункт 4: зміна запису за номером. Номер не редагується
-        static void EditProduct()
+        static void EditProduct()//змінити товар
         {
             if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             if (count == 0)
@@ -834,7 +834,7 @@ namespace PetShop
         }
 
         // Пункт 14: виводить підсумки, отримані з CalcTotals
-        static void ShowTotals()
+        static void ShowTotals()//показати підсумки
         {
             if (count == 0)
             {
@@ -858,7 +858,7 @@ namespace PetShop
         // ---------- Довідник категорій (лаба 12) ----------
 
         // Індекс категорії з кодом id у довіднику або -1
-        static int CategoryIndex(int id)
+        static int CategoryIndex(int id)//індекс категорії за кодом
         {
             for (int i = 0; i < categoryCount; i++)
             {
@@ -868,7 +868,7 @@ namespace PetShop
         }
 
         // Назва категорії за кодом; якщо коду немає — «(невідома)», а не падіння
-        static string CategoryName(int id)
+        static string CategoryName(int id)//назва категорії за кодом
         {
             int i = CategoryIndex(id);
             return i >= 0 ? categoryNames[i] : "(невідома)";
@@ -885,7 +885,7 @@ namespace PetShop
         }
 
         // Записує нову категорію в довідник. Єдине місце, де заповнюються масиви довідника
-        static void StoreCategory(string name)
+        static void SaveCategory(string name)//зберегти категорію
         {
             categoryIds[categoryCount] = nextCategoryId;
             categoryNames[categoryCount] = name;
@@ -909,7 +909,7 @@ namespace PetShop
                 Console.WriteLine($"Категорія «{name}» вже є в довіднику.");
                 return;
             }
-            StoreCategory(name);
+            SaveCategory(name);
             Console.WriteLine($"Додано категорію №{categoryIds[categoryCount - 1]} «{name}».");
         }
 
@@ -931,7 +931,7 @@ namespace PetShop
         }
 
         // Вимкнення/увімкнення категорії. Позицію НЕ видаляємо, щоб старі товари не втратили назву
-        static void ToggleCategory()
+        static void TurnOnOrOffCategory()//перемикання стану категорії
         {
             if (categoryCount == 0)
             {
@@ -952,7 +952,7 @@ namespace PetShop
         }
 
         // Пункт 15: підменю довідника
-        static void ManageCategories()
+        static void ManageCategories()//підменю довідника
         {
             if (!CheckAdmin()) return;                // захист у самому методі, а не тільки в меню
             Console.WriteLine("1 — показати довідник");
@@ -962,11 +962,11 @@ namespace PetShop
             Console.WriteLine();
             if (action == 1) ShowCategories();
             else if (action == 2) AddCategory();
-            else ToggleCategory();
+            else TurnOnOrOffCategory();
         }
 
         // Скільки активних категорій у довіднику
-        static int ActiveCategoryCount()
+        static int ActiveCategoryCount()//порахувати активні категорії
         {
             int n = 0;
             for (int i = 0; i < categoryCount; i++)
@@ -977,7 +977,7 @@ namespace PetShop
         }
 
         // Показує активні категорії й повертає код обраної. Вимкнені не пропонуються
-        static int PickCategory()
+        static int PickCategory()//вибір категорії зі списку
         {
             Console.WriteLine("Доступні категорії:");
             for (int i = 0; i < categoryCount; i++)
@@ -995,19 +995,19 @@ namespace PetShop
         }
 
         // Код категорії за назвою; якщо такої немає — додає в довідник (для тестових записів)
-        static int SeedCategoryId(string name)
+        static int FindOrAddCategory(string name)//знайти або додати категорію
         {
             int i = FindCategoryByName(name);
             if (i == -1)
             {
-                StoreCategory(name);
+                SaveCategory(name);
                 i = categoryCount - 1;
             }
             return categoryIds[i];
         }
 
         // Пункт 6: зведена таблиця з підсумками по краях і вибором режиму
-        static void ShowGrid()
+        static void ShowTableCategory()//показати таблицю категорій
         {
             if (categoryCount == 0) { Console.WriteLine("Довідник категорій порожній."); return; }
             if (count == 0) { Console.WriteLine("Записів поки немає."); return; }
@@ -1065,7 +1065,7 @@ namespace PetShop
         // ---------- Обробка рядків (лаба 13) ----------
 
         // Приводить текст до ладу: прибирає пробіли по краях і стискає подвійні пробіли всередині
-        static string Normalize(string input)
+        static string Normalize(string input)//привести до норми 
         {
             if (input == null) return "";             // ReadLine може повернути null
             string result = input.Trim();             // результат ОБОВ'ЯЗКОВО присвоюємо — рядок не змінюється сам
@@ -1077,14 +1077,14 @@ namespace PetShop
         }
 
         // Підганяє текст під ширину стовпця: довгий обрізає з «…», короткий доповнює пробілами
-        static string FitText(string value, int width)
+        static string FitText(string value, int width)//підігнати текст
         {
             if (value.Length <= width) return value.PadRight(width);   // короткий — доповнюємо пробілами справа
             return value.Substring(0, width - 1) + "…";                // довгий — беремо width-1 символів і ставимо «…»
         }
 
         // Тварина або категорія: літери, пробіл, дефіс, апостроф; щонайменше 2 літери
-        static bool LooksLikeName(string value)
+        static bool LooksLikeName(string value)//схоже на ім'я / назву
         {
             int letters = 0;
             for (int i = 0; i < value.Length; i++)
@@ -1097,7 +1097,7 @@ namespace PetShop
         }
 
         // Назва товару: ще й цифри, кома, крапка й лапки дозволені («Корм "Мур", 2в1»); щонайменше 2 літери
-        static bool LooksLikeTitle(string value)
+        static bool LooksLikeTitle(string value)//схоже на назву
         {
             int letters = 0;
             for (int i = 0; i < value.Length; i++)
@@ -1110,7 +1110,7 @@ namespace PetShop
         }
 
         // Артикул: 3–12 символів, тільки латинські літери, цифри й дефіс
-        static bool LooksLikeArticle(string value)
+        static bool LooksLikeArticle(string value)//схоже на артикул
         {
             if (value.Length < 3 || value.Length > 12) return false;
             for (int i = 0; i < value.Length; i++)
@@ -1122,7 +1122,7 @@ namespace PetShop
         }
 
         // Читає тварину або назву категорії, перепитує, поки не буде правильно
-        static string ReadName(string prompt)
+        static string ReadName(string prompt)//прочитати ім'я / назву
         {
             while (true)
             {
@@ -1137,14 +1137,14 @@ namespace PetShop
         }
 
         // Чи підходить значення під запит: будь-де (IndexOf) або тільки з початку (StartsWith)
-        static bool HasText(string value, string query, bool fromStart)
+        static bool HasText(string value, string query, bool fromStart)//чи містить текст
         {
             if (fromStart) return value.StartsWith(query, StringComparison.OrdinalIgnoreCase);
             return value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         // Пошук одразу по всіх текстових полях; показує, в якому полі знайшлося
-        static void SearchAllFields()
+        static void SearchAllFields()//шукати по всіх полях
         {
             Console.Write("Що шукати (артикул, назва, тварина, категорія): ");
             string query = Normalize(Console.ReadLine());
@@ -1186,7 +1186,7 @@ namespace PetShop
         // ---------- Коди символів, користувачі, вхід (лаба 14) ----------
 
         // Дослід: для рядка виводить кожен символ, його код і скільки байтів він займає в UTF-8
-        static void ShowCodesChar()
+        static void ShowCodesChar()//показати коди символів
         {
             Console.Write("Введіть рядок: ");
             string text = Console.ReadLine();         // без Normalize — пробіли теж досліджуємо
@@ -1218,7 +1218,7 @@ namespace PetShop
         }
 
         // Відбиток пароля: число, пораховане з кодів символів. Пароль у масивах не зберігається
-        static int PasswordHash(string password)
+        static int PasswordHash(string password)//хеш пароля
         {
             int hash = 7;
             for (int i = 0; i < password.Length; i++)
@@ -1229,7 +1229,7 @@ namespace PetShop
         }
 
         // Дослід: показує відбитки введених паролів (порожній Enter — кінець)
-        static void ShowHash()
+        static void ShowHash()//показати хеш
         {
             while (true)
             {
@@ -1241,7 +1241,7 @@ namespace PetShop
         }
 
         // Логін: 3–20 символів, тільки латинські літери, цифри, «_» і «.» — без пробілів і «;»
-        static bool LooksLikeLogin(string value)
+        static bool LooksLikeLogin(string value)//схоже на логін
         {
             if (value.Length < 3 || value.Length > 20) return false;
             for (int i = 0; i < value.Length; i++)
@@ -1253,7 +1253,7 @@ namespace PetShop
         }
 
         // Записує користувача в усі масиви. Єдине місце, де заповнюються масиви користувачів
-        static void SaveUser(string login, int hash, string fullName, string role)
+        static void SaveUser(string login, int hash, string fullName, string role)//зберегти користувача
         {
             userIds[userCount] = nextUserId;
             logins[userCount] = login;
@@ -1267,7 +1267,7 @@ namespace PetShop
         }
 
         // Якщо користувачів немає — програма сама створює адміністратора, інакше увійти буде неможливо
-        static void CreateFirstAdmin()
+        static void CreateFirstAdmin()//створити першого адміністратора
         {
             if (userCount > 0) return;
             SaveUser("admin", PasswordHash("admin"), "Адміністратор системи", "адміністратор");
@@ -1276,7 +1276,7 @@ namespace PetShop
         }
 
         // Читає пароль, не показуючи його: замість літер друкує зірочки
-        static string ReadPassword(string prompt)
+        static string ReadPassword(string prompt)//прочитати пароль
         {
             Console.Write(prompt);
             string password = "";
@@ -1304,7 +1304,7 @@ namespace PetShop
         }
 
         // Реєстрація: логін унікальний без урахування регістру, пароль від 4 символів, роль завжди «користувач»
-        static bool Register()
+        static bool Register()//зареєструвати користувача
         {
             if (userCount == UserCapacity)
             {
@@ -1338,7 +1338,7 @@ namespace PetShop
         }
 
         // Вхід: повертає індекс користувача або -1. Одне повідомлення на обидві помилки
-        static int Login()
+        static int Login()//увійти
         {
             string login = ReadText("Логін: ");
             string password = ReadPassword("Пароль: ");
@@ -1355,13 +1355,13 @@ namespace PetShop
         }
 
         // Чи той, хто увійшов, — адміністратор
-        static bool IsAdmin()
+        static bool IsAdmin()//чи адміністратор
         {
             return currentUser != -1 && roles[currentUser] == "адміністратор";
         }
 
         // Перевірка прав усередині методу: не адмін — відмова. Сховати пункт меню — ще не заборона
-        static bool CheckAdmin()
+        static bool CheckAdmin()//перевірка прав адміністратора
         {
             if (IsAdmin()) return true;
             Console.WriteLine("Ця дія доступна лише адміністратору.");
@@ -1369,7 +1369,7 @@ namespace PetShop
         }
 
         // Зміна пароля: перевіряємо поточний за відбитком, новий питаємо двічі
-        static void ChangePassword()
+        static void ChangePassword()//змінити пароль
         {
             string current = ReadPassword("Поточний пароль: ");
             if (PasswordHash(current) != hashes[currentUser])   // порівнюємо відбитки, а не паролі
@@ -1397,13 +1397,13 @@ namespace PetShop
         // ---------- Файли (лаба 15) ----------
 
         // Повний шлях до файлу даних: файли лежать у папці програми (bin\Debug\...), а не поруч із кодом
-        static string PathTo(string name)
+        static string PathTo(string name)//шлях до файлу
         {
             return Path.Combine(AppContext.BaseDirectory, name);   // Path.Combine сам ставить «\» між частинами
         }
 
         // Записує рядки у файл. Повертає false, якщо не вдалося (файл відкритий, немає прав)
-        static bool WriteLinesToFile(string name, string[] lines)
+        static bool WriteLinesToFile(string name, string[] lines)//записати рядки у файл
         {
             try
             {
@@ -1422,7 +1422,7 @@ namespace PetShop
         }
 
         // Читає всі рядки файлу або null, якщо файлу немає чи він недоступний
-        static string[] ReadLinesFromFile(string name)
+        static string[] ReadLinesFromFile(string name)//прочитати рядки з файлу
         {
             string path = PathTo(name);
             if (!File.Exists(path))                   // перший запуск — файлу ще немає, це не помилка
@@ -1446,7 +1446,7 @@ namespace PetShop
         }
 
         // Зберігає всі товари у products.txt: один рядок на товар, поля через «;»
-        static bool SaveProducts()
+        static bool SaveProducts()//зберегти товари
         {
             string[] lines = new string[count];       // розміром count, а не Capacity — без порожніх рядків
             for (int i = 0; i < count; i++)
@@ -1467,7 +1467,7 @@ namespace PetShop
         }
 
         // Завантажує товари з products.txt. Битий рядок пропускаємо, а не падаємо
-        static void LoadProducts()
+        static void LoadProducts()//завантажити товари
         {
             string[] lines = ReadLinesFromFile("products.txt");
             if (lines == null) return;
@@ -1523,7 +1523,7 @@ namespace PetShop
         }
 
         // Довідник категорій у categories.txt: код;назва;активна
-        static bool SaveCategories()
+        static bool SaveCategories()//зберегти категорії
         {
             string[] lines = new string[categoryCount];
             for (int i = 0; i < categoryCount; i++)
@@ -1535,7 +1535,7 @@ namespace PetShop
             return true;
         }
 
-        static void LoadCategories()
+        static void LoadCategories()//завантажити категорії
         {
             string[] lines = ReadLinesFromFile("categories.txt");
             if (lines == null) return;
@@ -1570,7 +1570,7 @@ namespace PetShop
         }
 
         // Користувачі в users.txt: код;логін;відбиток;ім'я;роль;активний. Пароля у файлі немає — лише відбиток
-        static bool SaveUsers()
+        static bool SaveUsers()//зберегти користувачів
         {
             string[] lines = new string[userCount];
             for (int i = 0; i < userCount; i++)
@@ -1583,7 +1583,7 @@ namespace PetShop
             return true;
         }
 
-        static void LoadUsers()
+        static void LoadUsers()//завантажити користувачів
         {
             string[] lines = ReadLinesFromFile("users.txt");
             if (lines == null) return;
@@ -1640,7 +1640,7 @@ namespace PetShop
         // ---------- CSV (лаба 16) ----------
 
         // Готує значення для CSV: якщо в ньому є роздільник, лапки чи перенос — бере в лапки
-        static string Escape(string value)
+        static string Escape(string value)//підготовка значення для CSV
         {
             if (value == null) return "";
             bool needQuotes = value.Contains(Separator)
@@ -1688,7 +1688,7 @@ namespace PetShop
         }
 
         // Ділить рядок CSV на поля з урахуванням лапок: кома всередині "..." — не роздільник
-        static string[] SplitCsvLine(string line)
+        static string[] SplitCsvLine(string line)//розділити рядок CSV
         {
             // перший прохід — рахуємо, скільки полів, щоб створити масив потрібного розміру
             int fields = 1;
@@ -1824,7 +1824,7 @@ namespace PetShop
                     overflow++;
                     continue;
                 }
-                StoreProduct(article, name, animal, categoryIds[categoryIndex], weight, price, stock, expiry);
+                SaveProducts(article, name, animal, categoryIds[categoryIndex], weight, price, stock, expiry);
                 accepted++;
             }
 
